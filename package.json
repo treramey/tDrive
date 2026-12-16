@@ -22,7 +22,7 @@
     "infra:dev": "pnpm --filter @tdrive/infra dev",
     "infra:plan": "pnpm --filter @tdrive/infra plan",
     "key:create:local": "node scripts/create-local-key.mjs",
-    "lint": "ultracite check && oxfmt --check .",
+    "lint": "pnpm --filter @tdrive/web exec svelte-kit sync && ultracite check && oxfmt --check .",
     "lockfile:check": "pnpm --config.optimistic-repeat-install=false install --frozen-lockfile --offline --lockfile-only --ignore-scripts",
     "prepare": "effect-tsgo patch && if git rev-parse --git-dir >/dev/null 2>&1; then lefthook install; fi",
     "release": "bash scripts/release.sh",

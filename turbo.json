@@ -28,7 +28,7 @@
       "outputs": []
     },
     "//#lint": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "@tdrive/web#typecheck"],
       "outputs": []
     },
     "//#typecheck-scripts": {

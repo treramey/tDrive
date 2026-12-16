@@ -12,7 +12,7 @@ export default async function globalSetup() {
     force: true,
   });
   execSync(
-    "bunx wrangler d1 migrations apply DB --local --persist-to .wrangler/test-state",
+    "pnpm exec wrangler d1 migrations apply DB --local --persist-to .wrangler/test-state",
     {
       cwd: webRoot,
       stdio: "inherit",

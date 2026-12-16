@@ -1006,7 +1006,7 @@ test("the built upgrader uses the new repository, pins its installer and refuses
   const base = disposableDirectory(t, "tdrive-upgrade-");
   const cliDirectory = join(project, "packages/cli");
   ok(
-    execute(cliDirectory, "bun", ["run", "build"], {
+    execute(cliDirectory, "pnpm", ["run", "build"], {
       TDRIVE_CLI_VERSION: "1.0.0",
     })
   );

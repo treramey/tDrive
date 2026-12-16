@@ -15,8 +15,8 @@ const sql = [
 ].join(" ");
 
 const result = spawnSync(
-  "bun",
-  ["x", "wrangler", "d1", "execute", "DB", "--local", "--command", sql],
+  "pnpm",
+  ["exec", "wrangler", "d1", "execute", "DB", "--local", "--command", sql],
   {
     cwd: join(import.meta.dirname, "..", "apps", "web"),
     stdio: ["ignore", "inherit", "inherit"],

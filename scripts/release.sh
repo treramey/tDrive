@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tdrive release: validate -> check -> test -> build -> dry-run ->
-# migrate -> deploy -> record. Run from the repo root: bun release
+# migrate -> deploy -> record. Run from the repo root: pnpm release
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -20,30 +20,30 @@ COMMIT="$(git rev-parse HEAD)"
 echo "Releasing ${COMMIT} to env ${ENV_NAME}"
 # Only the target env's resource ids must be real. The top-level D1 id is
 # an intentional local-dev placeholder and is ignored here.
-if ! bun "${ROOT}/scripts/check-wrangler-drift.mjs" --placeholders-only --env "${ENV_NAME}"; then
+if ! node "${ROOT}/scripts/check-wrangler-drift.mjs" --placeholders-only --env "${ENV_NAME}"; then
 	echo "Create the D1 database / KV namespace and paste their ids first." >&2
 	exit 1
 fi
 
 step "Format check"
-bun run format:check
+pnpm run format:check
 
 step "Type and lint checks"
-bun run check
+pnpm run check
 
 step "Tests"
-bun run test
+pnpm run test
 
 step "Dependency audit (informational)"
-bun audit --prod || echo "Review advisories against docs/security-notes.md"
+pnpm audit --prod || echo "Review advisories against docs/security-notes.md"
 
 step "Build"
 cd "${WEB}"
-bun x vite build
+pnpm exec vite build
 
 step "Deploy dry run"
-bun x wrangler deploy --dry-run --env "${ENV_NAME}"
-(cd "${ROOT}/apps/site" && bun x wrangler deploy --dry-run)
+pnpm exec wrangler deploy --dry-run --env "${ENV_NAME}"
+(cd "${ROOT}/apps/site" && pnpm --filter @tdrive/web exec wrangler deploy --dry-run --config "${ROOT}/apps/site/wrangler.jsonc")
 
 step "D1 migrations"
 # Migrations run before the new Worker so both old and new code briefly run
@@ -51,16 +51,16 @@ step "D1 migrations"
 # for at least one release (additive columns/tables; no drops or renames
 # until the release after the code stops using them) so wrangler rollback
 # stays safe.
-bun x wrangler d1 migrations apply DB --env "${ENV_NAME}" --remote
+pnpm exec wrangler d1 migrations apply DB --env "${ENV_NAME}" --remote
 
 step "Deploy"
-bun x wrangler deploy --env "${ENV_NAME}"
+pnpm exec wrangler deploy --env "${ENV_NAME}"
 
 step "Deploy landing site"
 # Static assets-only Worker (apps/site/wrangler.jsonc). No build step.
-if ! (cd "${ROOT}/apps/site" && bun x wrangler deploy); then
+if ! (cd "${ROOT}/apps/site" && pnpm --filter @tdrive/web exec wrangler deploy --config "${ROOT}/apps/site/wrangler.jsonc"); then
 	echo "Landing site deploy failed. The app Worker is already live at this commit." >&2
-	echo "Roll back the site with: cd apps/site && bun x wrangler rollback" >&2
+	echo "Roll back the site with: cd apps/site && pnpm --filter @tdrive/web exec wrangler rollback --config apps/site/wrangler.jsonc" >&2
 	echo "The app Worker is unchanged by a site rollback; see docs/release.md." >&2
 	cd "${ROOT}"
 	printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${ENV_NAME}" "${COMMIT}" \

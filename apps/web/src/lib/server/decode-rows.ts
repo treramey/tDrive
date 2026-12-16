@@ -1,7 +1,7 @@
-import { Function, Option, Schema } from 'effect';
+import { Function, Option, Schema } from "effect";
 
-export const decodeRows = <A, I>(schema: Schema.Codec<A, I, never>) =>
-	Function.flow(
-		Schema.decodeUnknownOption(Schema.Array(schema)),
-		Option.getOrElse(() => [])
-	);
+export const decodeRows = <A, I>(schema: Schema.Codec<A, I>) =>
+  Function.flow(
+    Schema.decodeUnknownOption(Schema.Array(schema)),
+    Option.getOrElse(() => [])
+  );

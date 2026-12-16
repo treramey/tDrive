@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { DashboardFile } from '@tdrive/shared';
+	import type { DashboardFile } from '@tdrive/core';
 	import { previewKind } from '$lib/file-preview';
 	import { getContentLink, getFilePreview } from '$lib/dashboard/api';
 	import {

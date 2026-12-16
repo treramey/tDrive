@@ -1,5 +1,6 @@
-import type { RequestHandler } from './$types';
-import { handleMcpRequest } from '$lib/server/mcp/handler';
+import { handleMcpRequest } from "$lib/server/mcp/handler";
+
+import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = (event) => handleMcpRequest(event);
 export const POST: RequestHandler = (event) => handleMcpRequest(event);

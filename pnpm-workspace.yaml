@@ -1,0 +1,12 @@
+verifyDepsBeforeRun: error
+
+packages:
+  - "apps/*"
+  - "packages/*"
+
+allowBuilds:
+  core-js-pure: false
+  esbuild: true
+  lefthook: true
+  workerd: true
+  sharp: true

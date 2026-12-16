@@ -10,7 +10,10 @@ coverage/
 scripts/backup/backup.env
 .env.*
 !.env.example
+!.env.schema
 *.tsbuildinfo
 .pnpm-store/
+.turbo/
+.alchemy/
 
 .release-history

@@ -1,0 +1,80 @@
+{
+  "application": "tdrive",
+  "conformanceVectors": {
+    "authority": 858,
+    "verdict": 112
+  },
+  "distinctTargets": 45,
+  "laws": [
+    {
+      "claims": 4,
+      "declaresNotChecked": true,
+      "id": "L1",
+      "tiers": [
+        "property-tested",
+        "not-checked"
+      ]
+    },
+    {
+      "claims": 3,
+      "declaresNotChecked": true,
+      "id": "L2",
+      "tiers": [
+        "property-tested",
+        "lint-fenced",
+        "not-checked"
+      ]
+    },
+    {
+      "claims": 4,
+      "declaresNotChecked": true,
+      "id": "L3",
+      "tiers": [
+        "property-tested",
+        "lint-fenced",
+        "not-checked"
+      ]
+    },
+    {
+      "claims": 3,
+      "declaresNotChecked": true,
+      "id": "L4",
+      "tiers": [
+        "property-tested",
+        "review-only",
+        "not-checked"
+      ]
+    },
+    {
+      "claims": 2,
+      "declaresNotChecked": true,
+      "id": "L5",
+      "tiers": [
+        "property-tested",
+        "not-checked"
+      ]
+    },
+    {
+      "claims": 4,
+      "declaresNotChecked": true,
+      "id": "L6",
+      "tiers": [
+        "lint-fenced",
+        "property-tested",
+        "review-only",
+        "not-checked"
+      ]
+    },
+    {
+      "claims": 4,
+      "declaresNotChecked": true,
+      "id": "L7",
+      "tiers": [
+        "property-tested",
+        "not-checked"
+      ]
+    }
+  ],
+  "relativeLinks": 54,
+  "specVersion": "0.1"
+}

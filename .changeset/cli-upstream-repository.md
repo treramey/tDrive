@@ -1,5 +1,5 @@
 ---
-'@tdrive/cli': minor
+"@tdrive/cli": minor
 ---
 
 Download CLI releases and upgrades from treramey/tDrive. Keep release-pinned installers and SHA-256 verification.

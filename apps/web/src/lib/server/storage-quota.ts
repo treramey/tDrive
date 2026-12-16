@@ -1,10 +1,11 @@
-import { Effect } from 'effect';
-import { InvalidRequest, StorageError } from './errors';
+import { Effect } from "effect";
+
+import { InvalidRequest, StorageError } from "./errors";
 
 export interface StorageQuotaDatabase {
-	readonly prepare: (query: string) => {
-		readonly first: <T>() => Promise<T | null>;
-	};
+  readonly prepare: (query: string) => {
+    readonly first: <T>() => Promise<T | null>;
+  };
 }
 
 // Bytes actually held in R2: every version of a regular file is stored,
@@ -37,30 +38,30 @@ const TOTAL_STORED_BYTES_SQL = `
 	AS total`;
 
 export const ensureStorageQuota = (
-	db: StorageQuotaDatabase,
-	maxTotalBytes: number,
-	incomingBytes: number
+  db: StorageQuotaDatabase,
+  maxTotalBytes: number,
+  incomingBytes: number
 ) =>
-	Effect.gen(function* () {
-		const row = yield* Effect.tryPromise({
-			try: () => db.prepare(TOTAL_STORED_BYTES_SQL).first<{ total: number }>(),
-			catch: (cause) =>
-				new StorageError({ operation: 'measure stored bytes', cause })
-		});
+  Effect.gen(function* () {
+    const row = yield* Effect.tryPromise({
+      try: () => db.prepare(TOTAL_STORED_BYTES_SQL).first<{ total: number }>(),
+      catch: (cause) =>
+        new StorageError({ operation: "measure stored bytes", cause }),
+    });
 
-		// Fail closed: an unreadable total must block the upload, not wave
-		// it through as if the bucket were empty.
-		if (row === null || !Number.isFinite(row.total)) {
-			return yield* new StorageError({
-				operation: 'measure stored bytes',
-				cause: 'Unexpected aggregate result'
-			});
-		}
+    // Fail closed: an unreadable total must block the upload, not wave
+    // it through as if the bucket were empty.
+    if (row === null || !Number.isFinite(row.total)) {
+      return yield* new StorageError({
+        operation: "measure stored bytes",
+        cause: "Unexpected aggregate result",
+      });
+    }
 
-		if (row.total + incomingBytes > maxTotalBytes) {
-			return yield* new InvalidRequest({
-				status: 413,
-				message: 'The storage quota is exhausted'
-			});
-		}
-	}).pipe(Effect.withSpan('StorageQuota.ensure'));
+    if (row.total + incomingBytes > maxTotalBytes) {
+      return yield* new InvalidRequest({
+        status: 413,
+        message: "The storage quota is exhausted",
+      });
+    }
+  }).pipe(Effect.withSpan("StorageQuota.ensure"));

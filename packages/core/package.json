@@ -1,0 +1,105 @@
+{
+  "name": "@tdrive/core",
+  "version": "0.1.0",
+  "private": true,
+  "files": [
+    "dist",
+    "src"
+  ],
+  "type": "module",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./contracts": {
+      "types": "./src/contracts.ts",
+      "import": "./dist/contracts.js",
+      "default": "./dist/contracts.js"
+    },
+    "./schemas": {
+      "types": "./src/schemas.ts",
+      "import": "./dist/schemas.js",
+      "default": "./dist/schemas.js"
+    },
+    "./ports": {
+      "types": "./src/ports.ts",
+      "import": "./dist/ports.js",
+      "default": "./dist/ports.js"
+    },
+    "./authority": {
+      "types": "./src/authority.ts",
+      "import": "./dist/authority.js",
+      "default": "./dist/authority.js"
+    },
+    "./owed-work": {
+      "types": "./src/owed-work.ts",
+      "import": "./dist/owed-work.js",
+      "default": "./dist/owed-work.js"
+    },
+    "./replay-ledger": {
+      "types": "./src/replay-ledger.ts",
+      "import": "./dist/replay-ledger.js",
+      "default": "./dist/replay-ledger.js"
+    },
+    "./semantic-off": {
+      "types": "./src/semantic-off.ts",
+      "import": "./dist/semantic-off.js",
+      "default": "./dist/semantic-off.js"
+    },
+    "./thumbnails-off": {
+      "types": "./src/thumbnails-off.ts",
+      "import": "./dist/thumbnails-off.js",
+      "default": "./dist/thumbnails-off.js"
+    },
+    "./sites-off": {
+      "types": "./src/sites-off.ts",
+      "import": "./dist/sites-off.js",
+      "default": "./dist/sites-off.js"
+    },
+    "./feedback-off": {
+      "types": "./src/feedback-off.ts",
+      "import": "./dist/feedback-off.js",
+      "default": "./dist/feedback-off.js"
+    },
+    "./machines/indexing": {
+      "types": "./src/machines/indexing.ts",
+      "import": "./dist/machines/indexing.js",
+      "default": "./dist/machines/indexing.js"
+    },
+    "./machines/site-publish": {
+      "types": "./src/machines/site-publish.ts",
+      "import": "./dist/machines/site-publish.js",
+      "default": "./dist/machines/site-publish.js"
+    },
+    "./machines/device-auth": {
+      "types": "./src/machines/device-auth.ts",
+      "import": "./dist/machines/device-auth.js",
+      "default": "./dist/machines/device-auth.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "pnpm run typecheck",
+    "pretest": "test -n \"$TURBO_HASH\" || pnpm run --silent build",
+    "test": "vitest run",
+    "typecheck": "effect-tsrs diagnostics --project tsconfig.json --strict --type-check",
+    "typecheck:fast": "tsrs --noEmit -p tsconfig.json",
+    "typecheck:tsc": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@tdrive/capability": "workspace:*",
+    "@xstate/effect": "1.0.0-beta.5",
+    "effect": "4.2.0",
+    "xstate": "6.0.0-beta.12"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.2.0",
+    "@effect/vitest": "4.2.0",
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

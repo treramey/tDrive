@@ -1,14 +1,15 @@
-import adapter from '@sveltejs/adapter-cloudflare';
 import {
-	appendFileSync,
-	copyFileSync,
-	readFileSync,
-	unlinkSync,
-	writeFileSync
-} from 'node:fs';
+  appendFileSync,
+  copyFileSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+
+import adapter from "@sveltejs/adapter-cloudflare";
 
 export const facadeSource = (svelteKitWorker) =>
-	`
+  `
 import sveltekit from ${JSON.stringify(`./${svelteKitWorker}`)};
 export * from ${JSON.stringify(`./${svelteKitWorker}`)};
 
@@ -67,27 +68,27 @@ export default {
 `.trimStart();
 
 export const withScheduledLifecycle = (options) => {
-	const base = adapter(options);
-	const main = '.svelte-kit/cloudflare/_worker.js';
-	const generatedName = '_sveltekit.js';
+  const base = adapter(options);
+  const main = ".svelte-kit/cloudflare/_worker.js";
+  const generatedName = "_sveltekit.js";
 
-	return {
-		...base,
-		name: '@tdrive/adapter-cloudflare',
-		async adapt(builder) {
-			await base.adapt(builder);
-			const directory = main.slice(0, main.lastIndexOf('/'));
-			const generated = `${directory}/${generatedName}`;
-			copyFileSync(main, generated);
-			unlinkSync(main);
-			writeFileSync(main, facadeSource(generatedName));
+  return {
+    ...base,
+    name: "@tdrive/adapter-cloudflare",
+    async adapt(builder) {
+      await base.adapt(builder);
+      const directory = main.slice(0, main.lastIndexOf("/"));
+      const generated = `${directory}/${generatedName}`;
+      copyFileSync(main, generated);
+      unlinkSync(main);
+      writeFileSync(main, facadeSource(generatedName));
 
-			const assetsIgnore = `${directory}/.assetsignore`;
-			const current = readFileSync(assetsIgnore, 'utf8');
+      const assetsIgnore = `${directory}/.assetsignore`;
+      const current = readFileSync(assetsIgnore, "utf8");
 
-			if (!current.includes(generatedName)) {
-				appendFileSync(assetsIgnore, `\n${generatedName}\n`);
-			}
-		}
-	};
+      if (!current.includes(generatedName)) {
+        appendFileSync(assetsIgnore, `\n${generatedName}\n`);
+      }
+    },
+  };
 };

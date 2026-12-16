@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+
+      - name: Use Node.js 26
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 26
+
+      - name: Enable corepack pnpm
+        run: corepack enable && corepack prepare pnpm@12.29.0 --activate
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate environment schema
+        run: pnpm env:check
+
+      - name: Run Rat Stack gate (check, test, build)
+        run: pnpm turbo run check test build --summarize
+
+      - name: Verify VCS hook-bypass guard
+        run: |
+          OUT=$(echo '{"tool_name":"Bash","tool_input":{"command":"git commit --no-verify"}}' | node scripts/hooks/block-git-no-verify.mjs)
+          echo "$OUT" | grep -q '"permissionDecision":"deny"'
+
+      - name: Report suppressions and epistemic telemetry
+        if: always()
+        run: |
+          pnpm run check:suppressions
+          pnpm run spec:telemetry -- --out spec/telemetry.json
+          {
+            printf '\n### Epistemic telemetry\n\n```json\n'
+            cat spec/telemetry.json
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"

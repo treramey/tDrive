@@ -2,20 +2,13 @@
 
 ## tdrive recovery
 
-Use this guide's inventory, provenance, non-destructive preview, partial-recovery, and stable
-ownership principles. For tdrive, inspect the configured account, Worker deployments, D1 IDs,
-R2 bucket, KV namespace, and Vectorize index before changing bindings or creating replacements.
-Missing deployment state does not prove bytes or canonical metadata were deleted.
+Use this guide's inventory, provenance, non-destructive preview, partial-recovery, and stable ownership principles. For tdrive, inspect the configured account, Worker deployments, D1 IDs, R2 bucket, KV namespace, and Vectorize index before changing bindings or creating replacements. Missing deployment state does not prove bytes or canonical metadata were deleted.
 
-Current recovery procedures are in [backup-restore.md](backup-restore.md) and
-[release.md](release.md). Preserve original resources, validate a scratch restore, and finish
-with [verify-deployment](../.agents/skills/verify-deployment/SKILL.md).
-tdrive does not have Alchemy Stack state or an adoption command.
+Current recovery procedures are in [backup-restore.md](backup-restore.md) and [release.md](release.md). Preserve original resources, validate a scratch restore, and finish with [verify-deployment](../.agents/skills/verify-deployment/SKILL.md). tdrive does not have Alchemy Stack state or an adoption command.
 
 ## Upstream recovery runbook
 
-The full worked example below is retained for its recovery decisions and completion criteria.
-Its commands operate on the original project's infrastructure; do not execute them against tdrive.
+The full worked example below is retained for its recovery decisions and completion criteria. Its commands operate on the original project's infrastructure; do not execute them against tdrive.
 
 Use this playbook when `OverseerSharedInfrastructure/production` state is absent or incomplete while its retained production resources may still exist. This is an exceptional recovery path, not the normal deployment lifecycle.
 
@@ -46,12 +39,12 @@ An absent `production` stage or missing resource rows does not prove that the ph
 
 Using the configured Cloudflare and Axiom accounts, inspect the provider control planes for:
 
-| Retained resource | Physical identity                                         | Pinned-provider recovery behavior                                                                                                                                                                                                                         |
-| ----------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R2 bucket         | `overseer-event-data-lake`                                | Reads by exact bucket name and silently imports the result. R2 has no Alchemy ownership marker.                                                                                                                                                           |
-| Queue             | `overseer-event-queue`                                    | Scans Queues for the exact name and silently imports the result. Queue has no Alchemy ownership marker.                                                                                                                                                   |
-| R2 Data Catalog   | The active catalog attached to `overseer-event-data-lake` | Reads by bucket name and reports an active catalog without state as unowned; recovery requires `--adopt`.                                                                                                                                                 |
-| Axiom dataset     | `overseer-production-traces`                              | Reads by dataset name. The expected description suffix is `[alchemy:stack=OverseerSharedInfrastructure;stage=production;id=OverseerProductionTracesDataset]`; a matching marker imports silently, while a missing or different marker requires `--adopt`. |
+| Retained resource | Physical identity | Pinned-provider recovery behavior |
+| --- | --- | --- |
+| R2 bucket | `overseer-event-data-lake` | Reads by exact bucket name and silently imports the result. R2 has no Alchemy ownership marker. |
+| Queue | `overseer-event-queue` | Scans Queues for the exact name and silently imports the result. Queue has no Alchemy ownership marker. |
+| R2 Data Catalog | The active catalog attached to `overseer-event-data-lake` | Reads by bucket name and reports an active catalog without state as unowned; recovery requires `--adopt`. |
+| Axiom dataset | `overseer-production-traces` | Reads by dataset name. The expected description suffix is `[alchemy:stack=OverseerSharedInfrastructure;stage=production;id=OverseerProductionTracesDataset]`; a matching marker imports silently, while a missing or different marker requires `--adopt`. |
 
 For the bucket and Queue, establish provenance from the account, name, prior deployment records, and operator knowledge before proceeding: their providers cannot distinguish an Overseer resource from an unrelated same-name resource. For the Data Catalog, verify that it is attached to the expected bucket. For Axiom, preserve the current description and marker in the inventory.
 

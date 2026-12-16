@@ -1,8 +1,6 @@
 # Testing
 
-Adapted for tdrive with the original acceptance strategy, error-path accounting, and worked
-examples retained. The current implementation uses Bun, Vitest, SvelteKit, and Wrangler.
-Named Alchemy/Workspace harness examples are reference designs, not installed tdrive APIs.
+Adapted for tdrive with the original acceptance strategy, error-path accounting, and worked examples retained. The current implementation uses Bun, Vitest, SvelteKit, and Wrangler. Named Alchemy/Workspace harness examples are reference designs, not installed tdrive APIs.
 
 ## Strategy
 
@@ -229,14 +227,11 @@ bun --filter @tdrive/cli test
 bun --filter @tdrive/shared test
 ```
 
-`bun run test` runs workspace tests plus the web runes and route suites; it does not deploy.
-Run relevant local verification journeys after user-facing changes. Releases additionally require
-the live verification skill. Documentation-only changes need formatting and reference checks.
+`bun run test` runs workspace tests plus the web runes and route suites; it does not deploy. Run relevant local verification journeys after user-facing changes. Releases additionally require the live verification skill. Documentation-only changes need formatting and reference checks.
 
 ### Upstream runner example
 
-The commands and trace/teardown details below belong to the original harness and are retained as
-reference. They are not tdrive scripts.
+The commands and trace/teardown details below belong to the original harness and are retained as reference. They are not tdrive scripts.
 
 The upstream repository provides these commands:
 

@@ -1,6 +1,7 @@
-import { afterAll } from 'vitest';
-import { disposeTestPlatform } from './platform';
+import { afterAll } from "vitest";
+
+import { disposeTestPlatform } from "./platform";
 
 afterAll(async () => {
-	await disposeTestPlatform();
+  await disposeTestPlatform();
 });

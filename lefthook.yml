@@ -1,0 +1,6 @@
+# Pre-commit fence. Hook bypasses (--no-verify, -n, LEFTHOOK=0) are blocked by agent hooks.
+pre-commit:
+  parallel: false
+  commands:
+    staged:
+      run: staged_hook=$(git show :scripts/precommit.ts) && node --input-type=module-typescript -e "$staged_hook"

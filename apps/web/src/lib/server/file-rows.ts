@@ -1,33 +1,34 @@
-import { decodeRows } from './decode-rows';
-import { TagSchema, type DashboardFile } from '@tdrive/shared';
-import { Schema, Option } from 'effect';
+import { TagSchema, type DashboardFile } from "@tdrive/core";
+import { Schema, Option } from "effect";
+
+import { decodeRows } from "./decode-rows";
 
 export const DashboardFileRow = Schema.Struct({
-	id: Schema.String,
-	display_name: Schema.String,
-	content_type: Schema.String,
-	kind: Schema.Literals(['file', 'site']),
-	current_version: Schema.Int,
-	size_bytes: Schema.Int,
-	is_public: Schema.Int,
-	has_html: Schema.Int,
-	created_at: Schema.String,
-	updated_at: Schema.String,
-	deleted_at: Schema.NullOr(Schema.String),
-	expires_at: Schema.NullOr(Schema.String),
-	download_count: Schema.Int,
-	last_download_at: Schema.NullOr(Schema.String),
-	index_state: Schema.Literals([
-		'pending',
-		'running',
-		'ready',
-		'failed',
-		'disabled'
-	]),
-	indexed_version: Schema.NullOr(Schema.Int),
-	index_attempts: Schema.Int,
-	index_error: Schema.NullOr(Schema.String),
-	tags_json: Schema.String
+  id: Schema.String,
+  display_name: Schema.String,
+  content_type: Schema.String,
+  kind: Schema.Literals(["file", "site"]),
+  current_version: Schema.Int,
+  size_bytes: Schema.Int,
+  is_public: Schema.Int,
+  has_html: Schema.Int,
+  created_at: Schema.String,
+  updated_at: Schema.String,
+  deleted_at: Schema.NullOr(Schema.String),
+  expires_at: Schema.NullOr(Schema.String),
+  download_count: Schema.Int,
+  last_download_at: Schema.NullOr(Schema.String),
+  index_state: Schema.Literals([
+    "pending",
+    "running",
+    "ready",
+    "failed",
+    "disabled",
+  ]),
+  indexed_version: Schema.NullOr(Schema.Int),
+  index_attempts: Schema.Int,
+  index_error: Schema.NullOr(Schema.String),
+  tags_json: Schema.String,
 });
 
 export const dashboardFileColumns = `
@@ -72,37 +73,37 @@ export const dashboardFileColumns = `
 export const decodeDashboardRows = decodeRows(DashboardFileRow);
 
 const decodeTags = (value: string) => {
-	try {
-		const decoded = Schema.decodeUnknownOption(Schema.Array(TagSchema))(
-			JSON.parse(value)
-		);
+  try {
+    const decoded = Schema.decodeUnknownOption(Schema.Array(TagSchema))(
+      JSON.parse(value)
+    );
 
-		return Option.isSome(decoded) ? decoded.value : [];
-	} catch {
-		return [];
-	}
+    return Option.isSome(decoded) ? decoded.value : [];
+  } catch {
+    return [];
+  }
 };
 
 export const toDashboardFile = (
-	row: typeof DashboardFileRow.Type
+  row: typeof DashboardFileRow.Type
 ): DashboardFile => ({
-	id: row.id,
-	displayName: row.display_name,
-	contentType: row.content_type,
-	kind: row.kind,
-	version: row.current_version,
-	sizeBytes: row.size_bytes,
-	public: row.is_public === 1,
-	htmlForcedPublic: row.has_html === 1,
-	createdAt: row.created_at,
-	updatedAt: row.updated_at,
-	deletedAt: row.deleted_at,
-	expiresAt: row.expires_at,
-	downloadCount: row.download_count,
-	lastDownloadAt: row.last_download_at,
-	indexState: row.index_state,
-	indexedVersion: row.indexed_version,
-	indexAttempts: row.index_attempts,
-	indexError: row.index_error,
-	tags: decodeTags(row.tags_json)
+  id: row.id,
+  displayName: row.display_name,
+  contentType: row.content_type,
+  kind: row.kind,
+  version: row.current_version,
+  sizeBytes: row.size_bytes,
+  public: row.is_public === 1,
+  htmlForcedPublic: row.has_html === 1,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  deletedAt: row.deleted_at,
+  expiresAt: row.expires_at,
+  downloadCount: row.download_count,
+  lastDownloadAt: row.last_download_at,
+  indexState: row.index_state,
+  indexedVersion: row.indexed_version,
+  indexAttempts: row.index_attempts,
+  indexError: row.index_error,
+  tags: decodeTags(row.tags_json),
 });

@@ -1,34 +1,35 @@
 {
-	"name": "@tdrive/cli",
-	"version": "0.1.0",
-	"private": true,
-	"type": "module",
-	"engines": {
-		"node": ">=20"
-	},
-	"bin": {
-		"tdrive": "./dist/tdrive.mjs"
-	},
-	"scripts": {
-		"tdrive": "node --experimental-strip-types src/main.ts",
-		"build": "node scripts/build.mjs",
-		"check": "bun run check:types && bun run check:effect",
-		"check:effect": "effect-tsgo diagnostics --project tsconfig.json --format pretty",
-		"check:types": "tsc --noEmit",
-		"test": "vitest run"
-	},
-	"dependencies": {
-		"@tdrive/shared": "workspace:^",
-		"@effect/platform-node": "4.0.0-beta.102",
-		"effect": "4.0.0-beta.102",
-		"mime": "^4.1.0"
-	},
-	"devDependencies": {
-		"@effect/language-service": "0.87.1",
-		"@effect/tsgo": "0.24.3",
-		"@types/node": "^26.1.1",
-		"@typescript/native": "npm:typescript@^7.0.2",
-		"esbuild": "0.28.1",
-		"typescript": "~6.0.3"
-	}
+  "name": "@tdrive/cli",
+  "version": "0.1.0",
+  "private": true,
+  "bin": {
+    "tdrive": "./dist/tdrive.mjs"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "pnpm run typecheck",
+    "tdrive": "node --experimental-strip-types src/main.ts",
+    "test": "vitest run",
+    "typecheck": "effect-tsrs diagnostics --project tsconfig.json --strict --type-check",
+    "typecheck:fast": "tsrs --noEmit -p tsconfig.json",
+    "typecheck:tsc": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.2.0",
+    "@tdrive/capability": "workspace:*",
+    "@tdrive/core": "workspace:*",
+    "effect": "4.2.0",
+    "mime": "4.1.0"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.2.0",
+    "@types/node": "24.19.4",
+    "esbuild": "0.28.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=24.18.0"
+  }
 }

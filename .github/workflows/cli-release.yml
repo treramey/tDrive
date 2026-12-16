@@ -2,7 +2,7 @@ name: CLI release
 
 on:
   push:
-    tags: ['cli-v*']
+    tags: ["cli-v*"]
 
 permissions:
   contents: write
@@ -22,32 +22,30 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.0
-
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 26
 
+      - name: Enable corepack pnpm
+        run: corepack enable && corepack prepare pnpm@12.29.0 --activate
+
       - name: Install
-        run: bun install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Verify approved CLI release
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GIT_CONFIG_COUNT: 2
           GIT_CONFIG_KEY_0: credential.helper
-          GIT_CONFIG_VALUE_0: ''
+          GIT_CONFIG_VALUE_0: ""
           GIT_CONFIG_KEY_1: credential.helper
           GIT_CONFIG_VALUE_1: '!f() { if [ "$1" = get ]; then printf "%s\n" "username=x-access-token" "password=$GITHUB_TOKEN"; fi; }; f'
-        run: bun run release:verify-cli-tag
+        run: pnpm run release:verify-cli-tag
 
       - name: Full gate
         run: |
-          bun run format:check
-          bun run check
-          bun run test
+          pnpm env:check
+          pnpm turbo run check test build --summarize
 
       - name: Derive version from tag
         id: version
@@ -65,7 +63,7 @@ jobs:
         working-directory: packages/cli
         env:
           TDRIVE_CLI_VERSION: ${{ steps.version.outputs.version }}
-        run: bun run build
+        run: pnpm run build
 
       - name: Smoke the bundle
         working-directory: packages/cli
@@ -77,7 +75,7 @@ jobs:
             exit 1
           fi
           # Run the full contract suite against the built artifact.
-          TDRIVE_TEST_BUNDLE="$PWD/dist/tdrive.mjs" bun run test
+          TDRIVE_TEST_BUNDLE="$PWD/dist/tdrive.mjs" pnpm run test
 
       - name: Checksums
         working-directory: packages/cli/dist

@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "node scripts/hooks/block-git-no-verify.mjs"
+      }
+    ]
+  },
+  "version": 1
+}

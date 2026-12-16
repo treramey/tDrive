@@ -1,1 +1,1 @@
-export { passkeyInventoryResponse as GET } from '$lib/server/auth-browser';
+export { passkeyInventoryResponse as GET } from "$lib/server/auth-browser";

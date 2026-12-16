@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
-	import type { Passkey } from '@tdrive/shared';
+	import type { Passkey } from '@tdrive/core';
 	import { ApiError, BROWSER_SESSION } from '$lib/dashboard/api';
 	import {
 		enrollPasskey,

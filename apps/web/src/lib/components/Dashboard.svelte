@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { DashboardFile } from '@tdrive/shared';
+	import type { DashboardFile } from '@tdrive/core';
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
 	import type { FileListPayload } from '$lib/dashboard/api';
@@ -197,7 +197,7 @@
 		anchor.href = url;
 		anchor.download = name;
 		anchor.rel = 'noopener';
-		document.body.appendChild(anchor);
+		document.body.append(anchor);
 		anchor.click();
 		anchor.remove();
 	};

@@ -1,218 +1,219 @@
 import type {
-	FileContentLinkResponse,
-	FileDetailResponse,
-	FileListResponse,
-	FileMutation,
-	Tag,
-	TagCreate,
-	TagUpdate
-} from '@tdrive/shared';
-import {
-	parseErrorMessage,
-	parseApiKeyCreateResponse,
-	parseApiKeyListResponse,
-	parseFileContentLink,
-	parseFileDetailResponse,
-	parseFileListResponse,
-	parseFileMutationResponse,
-	parseFileTagsResponse,
-	parseSessionsRevokedResponse,
-	parseTagResponse,
-	parseUploadResponse
-} from './parse';
+  FileContentLinkResponse,
+  FileDetailResponse,
+  FileListResponse,
+  FileMutation,
+  Tag,
+  TagCreate,
+  TagUpdate,
+} from "@tdrive/core";
 
-export const BROWSER_SESSION = '__browser_session__';
+import {
+  parseErrorMessage,
+  parseApiKeyCreateResponse,
+  parseApiKeyListResponse,
+  parseFileContentLink,
+  parseFileDetailResponse,
+  parseFileListResponse,
+  parseFileMutationResponse,
+  parseFileTagsResponse,
+  parseSessionsRevokedResponse,
+  parseTagResponse,
+  parseUploadResponse,
+} from "./parse";
+
+export const BROWSER_SESSION = "__browser_session__";
 
 export type FileListPayload = FileListResponse;
 
 export type FileDetailPayload = FileDetailResponse;
 
 export class ApiError extends Error {
-	constructor(
-		message: string,
-		readonly status: number
-	) {
-		super(message);
-		this.name = 'ApiError';
-	}
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
 }
 
 const errorMessage = async (response: Response) => {
-	const fallback = `Request failed (${response.status})`;
+  const fallback = `Request failed (${response.status})`;
 
-	try {
-		const body = parseErrorMessage(await response.json());
+  try {
+    const body = parseErrorMessage(await response.json());
 
-		if (body.success) return body.data.message;
-	} catch {
-		return fallback;
-	}
+    if (body.success) return body.data.message;
+  } catch {
+    return fallback;
+  }
 
-	return fallback;
+  return fallback;
 };
 
 export const request = async (
-	path: string,
-	token: string,
-	init?: RequestInit
+  path: string,
+  token: string,
+  init?: RequestInit
 ) => {
-	const headers = new Headers(init?.headers);
+  const headers = new Headers(init?.headers);
 
-	if (token !== BROWSER_SESSION) {
-		headers.set('Authorization', `Bearer ${token}`);
-	}
+  if (token !== BROWSER_SESSION) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
 
-	const response = await fetch(path, {
-		...init,
-		headers,
-		credentials: 'same-origin'
-	});
+  const response = await fetch(path, {
+    ...init,
+    headers,
+    credentials: "same-origin",
+  });
 
-	if (!response.ok) {
-		throw new ApiError(await errorMessage(response), response.status);
-	}
+  if (!response.ok) {
+    throw new ApiError(await errorMessage(response), response.status);
+  }
 
-	return response;
+  return response;
 };
 
 export const checkKey = async (token: string, signal?: AbortSignal) => {
-	await request('/api/auth/check', token, { signal });
+  await request("/api/auth/check", token, { signal });
 };
 
 export const loginWithPasscode = async (passcode: string) => {
-	await request('/api/auth/session', BROWSER_SESSION, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ passcode })
-	});
+  await request("/api/auth/session", BROWSER_SESSION, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ passcode }),
+  });
 };
 
 export const logoutSession = async () => {
-	await request('/api/auth/session', BROWSER_SESSION, { method: 'DELETE' });
+  await request("/api/auth/session", BROWSER_SESSION, { method: "DELETE" });
 };
 
 export const logoutEverywhere = async (token: string) => {
-	const response = await request('/api/auth/sessions', token, {
-		method: 'DELETE'
-	});
+  const response = await request("/api/auth/sessions", token, {
+    method: "DELETE",
+  });
 
-	return parseSessionsRevokedResponse(await response.json());
+  return parseSessionsRevokedResponse(await response.json());
 };
 
 export const listApiKeys = async (token: string, signal?: AbortSignal) => {
-	const response = await request('/api/auth/keys', token, { signal });
+  const response = await request("/api/auth/keys", token, { signal });
 
-	return parseApiKeyListResponse(await response.json()).keys;
+  return parseApiKeyListResponse(await response.json()).keys;
 };
 
 export const createApiKey = async (
-	token: string,
-	name: string,
-	scope: 'read-only' | 'read-write' = 'read-write'
+  token: string,
+  name: string,
+  scope: "read-only" | "read-write" = "read-write"
 ) => {
-	const response = await request('/api/auth/keys', token, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ name, scope })
-	});
+  const response = await request("/api/auth/keys", token, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, scope }),
+  });
 
-	return parseApiKeyCreateResponse(await response.json());
+  return parseApiKeyCreateResponse(await response.json());
 };
 
 export const revokeApiKey = async (token: string, id: string) => {
-	await request(`/api/auth/keys/${encodeURIComponent(id)}`, token, {
-		method: 'DELETE'
-	});
+  await request(`/api/auth/keys/${encodeURIComponent(id)}`, token, {
+    method: "DELETE",
+  });
 };
 
 export const approveDevice = async (token: string, userCode: string) => {
-	await request('/api/auth/device/approve', token, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ userCode })
-	});
+  await request("/api/auth/device/approve", token, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ userCode }),
+  });
 };
 
 export const denyDevice = async (token: string, userCode: string) => {
-	await request('/api/auth/device/approve', token, {
-		method: 'DELETE',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ userCode })
-	});
+  await request("/api/auth/device/approve", token, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ userCode }),
+  });
 };
 
 export const listFiles = async (
-	token: string,
-	trashed: boolean,
-	signal?: AbortSignal,
-	cursor?: string
+  token: string,
+  trashed: boolean,
+  signal?: AbortSignal,
+  cursor?: string
 ) => {
-	const params = new URLSearchParams();
+  const params = new URLSearchParams();
 
-	if (trashed) params.set('trashed', 'true');
+  if (trashed) params.set("trashed", "true");
 
-	if (cursor) {
-		params.set('cursor', cursor);
-		params.set('omitMeta', '1');
-	}
+  if (cursor) {
+    params.set("cursor", cursor);
+    params.set("omitMeta", "1");
+  }
 
-	const response = await request(
-		`/api/files${params.size > 0 ? `?${params}` : ''}`,
-		token,
-		{ signal }
-	);
+  const response = await request(
+    `/api/files${params.size > 0 ? `?${params}` : ""}`,
+    token,
+    { signal }
+  );
 
-	return parseFileListResponse(await response.json());
+  return parseFileListResponse(await response.json());
 };
 
 export const emptyTrash = async (token: string) => {
-	await request('/api/files?trashed=true', token, { method: 'DELETE' });
+  await request("/api/files?trashed=true", token, { method: "DELETE" });
 };
 
 export const searchFiles = async (
-	token: string,
-	query: string,
-	tagIds: ReadonlyArray<string>,
-	signal?: AbortSignal,
-	cursor?: string
+  token: string,
+  query: string,
+  tagIds: ReadonlyArray<string>,
+  signal?: AbortSignal,
+  cursor?: string
 ) => {
-	const params = new URLSearchParams();
+  const params = new URLSearchParams();
 
-	if (query.trim()) params.set('q', query);
+  if (query.trim()) params.set("q", query);
 
-	for (const tagId of tagIds.slice(0, 20)) params.append('tag', tagId);
+  for (const tagId of tagIds.slice(0, 20)) params.append("tag", tagId);
 
-	if (cursor) {
-		params.set('cursor', cursor);
-		params.set('omitMeta', '1');
-	}
+  if (cursor) {
+    params.set("cursor", cursor);
+    params.set("omitMeta", "1");
+  }
 
-	const response = await request(`/api/search?${params.toString()}`, token, {
-		signal
-	});
+  const response = await request(`/api/search?${params.toString()}`, token, {
+    signal,
+  });
 
-	return parseFileListResponse(await response.json());
+  return parseFileListResponse(await response.json());
 };
 
 export const getFile = async (
-	token: string,
-	id: string,
-	signal?: AbortSignal,
-	versionsCursor?: string
+  token: string,
+  id: string,
+  signal?: AbortSignal,
+  versionsCursor?: string
 ) => {
-	const params = new URLSearchParams();
+  const params = new URLSearchParams();
 
-	if (versionsCursor) params.set('versionsCursor', versionsCursor);
+  if (versionsCursor) params.set("versionsCursor", versionsCursor);
 
-	const response = await request(
-		`/api/files/${encodeURIComponent(id)}${params.size > 0 ? `?${params}` : ''}`,
-		token,
-		{
-			signal
-		}
-	);
+  const response = await request(
+    `/api/files/${encodeURIComponent(id)}${params.size > 0 ? `?${params}` : ""}`,
+    token,
+    {
+      signal,
+    }
+  );
 
-	return parseFileDetailResponse(await response.json());
+  return parseFileDetailResponse(await response.json());
 };
 
 // Preview text is immutable per (file, version), and dashboard grids fetch
@@ -223,55 +224,55 @@ const MAX_PREVIEW_CACHE_BYTES = 128 * 1024;
 const MAX_PREVIEW_CACHE_ENTRIES = 200;
 
 const previewCache = new Map<
-	`${string}\u0000${number}`,
-	{ kind: string; text: string }
+  `${string}\u0000${number}`,
+  { kind: string; text: string }
 >();
 
 export const getFilePreview = async (
-	token: string,
-	id: string,
-	version?: number,
-	signal?: AbortSignal
+  token: string,
+  id: string,
+  version?: number,
+  signal?: AbortSignal
 ) => {
-	const cacheKey =
-		version === undefined ? null : (`${id}\u0000${version}` as const);
+  const cacheKey =
+    version === undefined ? null : (`${id}\u0000${version}` as const);
 
-	if (cacheKey !== null) {
-		const cached = previewCache.get(cacheKey);
+  if (cacheKey !== null) {
+    const cached = previewCache.get(cacheKey);
 
-		if (cached) return { kind: cached.kind, text: cached.text };
-	}
+    if (cached) return { kind: cached.kind, text: cached.text };
+  }
 
-	const params = new URLSearchParams();
+  const params = new URLSearchParams();
 
-	if (version !== undefined) params.set('v', String(version));
+  if (version !== undefined) params.set("v", String(version));
 
-	const response = await request(
-		`/api/files/${encodeURIComponent(id)}/preview${params.size > 0 ? `?${params}` : ''}`,
-		token,
-		{ signal }
-	);
+  const response = await request(
+    `/api/files/${encodeURIComponent(id)}/preview${params.size > 0 ? `?${params}` : ""}`,
+    token,
+    { signal }
+  );
 
-	const kind = response.headers.get('X-Adrive-Preview-Kind') ?? 'text';
+  const kind = response.headers.get("X-Adrive-Preview-Kind") ?? "text";
 
-	if (kind !== 'text' && kind !== 'markdown') {
-		await response.body?.cancel();
-		throw new ApiError('Preview is not text', 415);
-	}
+  if (kind !== "text" && kind !== "markdown") {
+    await response.body?.cancel();
+    throw new ApiError("Preview is not text", 415);
+  }
 
-	const text = await response.text();
+  const text = await response.text();
 
-	if (cacheKey !== null && text.length <= MAX_PREVIEW_CACHE_BYTES) {
-		previewCache.set(cacheKey, { kind, text });
+  if (cacheKey !== null && text.length <= MAX_PREVIEW_CACHE_BYTES) {
+    previewCache.set(cacheKey, { kind, text });
 
-		if (previewCache.size > MAX_PREVIEW_CACHE_ENTRIES) {
-			const oldest = previewCache.keys().next().value;
+    if (previewCache.size > MAX_PREVIEW_CACHE_ENTRIES) {
+      const oldest = previewCache.keys().next().value;
 
-			if (oldest !== undefined) previewCache.delete(oldest);
-		}
-	}
+      if (oldest !== undefined) previewCache.delete(oldest);
+    }
+  }
 
-	return { kind, text };
+  return { kind, text };
 };
 
 // Signed private content links are expensive to mint (auth + D1 lookup +
@@ -285,249 +286,249 @@ const PRIVATE_LINK_RENEW_MS = 60_000;
 const MAX_PRIVATE_LINK_CACHE_ENTRIES = 200;
 
 interface CachedPrivateLink {
-	readonly expiresAt: number;
-	readonly payload: FileContentLinkResponse;
+  readonly expiresAt: number;
+  readonly payload: FileContentLinkResponse;
 }
 
 const privateLinkCache = new Map<string, CachedPrivateLink>();
 
 const privateLinkKey = (
-	id: string,
-	version: number | undefined,
-	includeUnavailable: boolean,
-	requireGrant: boolean
+  id: string,
+  version: number | undefined,
+  includeUnavailable: boolean,
+  requireGrant: boolean
 ) =>
-	`${id}\u0000${version ?? ''}\u0000${includeUnavailable ? 1 : 0}\u0000${requireGrant ? 1 : 0}`;
+  `${id}\u0000${version ?? ""}\u0000${includeUnavailable ? 1 : 0}\u0000${requireGrant ? 1 : 0}`;
 
 export const getContentLink = async (
-	token: string,
-	id: string,
-	version?: number,
-	signal?: AbortSignal,
-	includeUnavailable = false,
-	requireGrant = false
+  token: string,
+  id: string,
+  version?: number,
+  signal?: AbortSignal,
+  includeUnavailable = false,
+  requireGrant = false
 ) => {
-	const key = privateLinkKey(id, version, includeUnavailable, requireGrant);
-	const cached = version === undefined ? undefined : privateLinkCache.get(key);
+  const key = privateLinkKey(id, version, includeUnavailable, requireGrant);
+  const cached = version === undefined ? undefined : privateLinkCache.get(key);
 
-	if (cached && cached.expiresAt - Date.now() > PRIVATE_LINK_RENEW_MS) {
-		return cached.payload;
-	}
+  if (cached && cached.expiresAt - Date.now() > PRIVATE_LINK_RENEW_MS) {
+    return cached.payload;
+  }
 
-	const params = new URLSearchParams();
+  const params = new URLSearchParams();
 
-	if (version !== undefined) params.set('v', String(version));
+  if (version !== undefined) params.set("v", String(version));
 
-	if (includeUnavailable) params.set('unavailable', 'true');
+  if (includeUnavailable) params.set("unavailable", "true");
 
-	if (requireGrant) params.set('grant', 'true');
+  if (requireGrant) params.set("grant", "true");
 
-	const response = await request(
-		`/api/files/${encodeURIComponent(id)}/link${params.size > 0 ? `?${params}` : ''}`,
-		token,
-		{ signal }
-	);
+  const response = await request(
+    `/api/files/${encodeURIComponent(id)}/link${params.size > 0 ? `?${params}` : ""}`,
+    token,
+    { signal }
+  );
 
-	const payload = parseFileContentLink(await response.json());
+  const payload = parseFileContentLink(await response.json());
 
-	if (version !== undefined && !includeUnavailable) {
-		// Only memoize still-available private grants; unavailable/trashed
-		// links and versionless "current file" links are always checked
-		// against the server so a new version cannot reuse a stale grant.
-		const link = payload;
+  if (version !== undefined && !includeUnavailable) {
+    // Only memoize still-available private grants; unavailable/trashed
+    // links and versionless "current file" links are always checked
+    // against the server so a new version cannot reuse a stale grant.
+    const link = payload;
 
-		if (!link.public && link.expiresAt !== null) {
-			const expiresAt = new Date(link.expiresAt).getTime();
+    if (!link.public && link.expiresAt !== null) {
+      const expiresAt = new Date(link.expiresAt).getTime();
 
-			if (Number.isFinite(expiresAt)) {
-				privateLinkCache.set(key, { expiresAt, payload: link });
+      if (Number.isFinite(expiresAt)) {
+        privateLinkCache.set(key, { expiresAt, payload: link });
 
-				if (privateLinkCache.size > MAX_PRIVATE_LINK_CACHE_ENTRIES) {
-					const oldest = privateLinkCache.keys().next().value;
+        if (privateLinkCache.size > MAX_PRIVATE_LINK_CACHE_ENTRIES) {
+          const oldest = privateLinkCache.keys().next().value;
 
-					if (oldest !== undefined) privateLinkCache.delete(oldest);
-				}
-			}
-		}
+          if (oldest !== undefined) privateLinkCache.delete(oldest);
+        }
+      }
+    }
 
-		return link;
-	}
+    return link;
+  }
 
-	return payload;
+  return payload;
 };
 
 type UploadOptions = {
-	readonly onProgress?: (uploaded: number, total: number) => void;
-	readonly signal?: AbortSignal;
+  readonly onProgress?: (uploaded: number, total: number) => void;
+  readonly signal?: AbortSignal;
 };
 
 export const uploadFile = async (
-	token: string,
-	file: File,
-	isPublic: boolean,
-	tagNames: ReadonlyArray<string> = [],
-	expiresAt: string | null = null,
-	options: UploadOptions = {}
+  token: string,
+  file: File,
+  isPublic: boolean,
+  tagNames: ReadonlyArray<string> = [],
+  expiresAt: string | null = null,
+  options: UploadOptions = {}
 ) => {
-	const body = await new Promise<unknown>((resolve, reject) => {
-		const xhr = new XMLHttpRequest();
-		const abort = () => xhr.abort();
-		const finish = () => options.signal?.removeEventListener('abort', abort);
-		xhr.open('PUT', '/api/files');
-		xhr.withCredentials = true;
-		xhr.setRequestHeader(
-			'Content-Type',
-			file.type || 'application/octet-stream'
-		);
-		xhr.setRequestHeader('X-Adrive-File-Name', encodeURIComponent(file.name));
-		xhr.setRequestHeader('X-Adrive-Public', String(isPublic));
-		xhr.setRequestHeader(
-			'X-Adrive-Tags',
-			encodeURIComponent(JSON.stringify(tagNames))
-		);
+  const body = await new Promise<unknown>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const abort = () => xhr.abort();
+    const finish = () => options.signal?.removeEventListener("abort", abort);
+    xhr.open("PUT", "/api/files");
+    xhr.withCredentials = true;
+    xhr.setRequestHeader(
+      "Content-Type",
+      file.type || "application/octet-stream"
+    );
+    xhr.setRequestHeader("X-Adrive-File-Name", encodeURIComponent(file.name));
+    xhr.setRequestHeader("X-Adrive-Public", String(isPublic));
+    xhr.setRequestHeader(
+      "X-Adrive-Tags",
+      encodeURIComponent(JSON.stringify(tagNames))
+    );
 
-		if (expiresAt) xhr.setRequestHeader('X-Adrive-Expires-At', expiresAt);
+    if (expiresAt) xhr.setRequestHeader("X-Adrive-Expires-At", expiresAt);
 
-		if (token !== BROWSER_SESSION) {
-			xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-		}
+    if (token !== BROWSER_SESSION) {
+      xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    }
 
-		xhr.upload.onprogress = (event) => {
-			options.onProgress?.(
-				event.loaded,
-				event.lengthComputable ? event.total : file.size
-			);
-		};
+    xhr.upload.onprogress = (event) => {
+      options.onProgress?.(
+        event.loaded,
+        event.lengthComputable ? event.total : file.size
+      );
+    };
 
-		xhr.onload = () => {
-			finish();
-			let parsed: unknown;
+    xhr.onload = () => {
+      finish();
+      let parsed: unknown;
 
-			try {
-				parsed = JSON.parse(xhr.responseText);
-			} catch {
-				reject(new Error(`Request failed (${xhr.status})`));
+      try {
+        parsed = JSON.parse(xhr.responseText);
+      } catch {
+        reject(new Error(`Request failed (${xhr.status})`));
 
-				return;
-			}
+        return;
+      }
 
-			if (xhr.status >= 200 && xhr.status < 300) {
-				resolve(parsed);
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(parsed);
 
-				return;
-			}
+        return;
+      }
 
-			const error = parseErrorMessage(parsed);
+      const error = parseErrorMessage(parsed);
 
-			const message = error.success
-				? error.data.message
-				: `Request failed (${xhr.status})`;
+      const message = error.success
+        ? error.data.message
+        : `Request failed (${xhr.status})`;
 
-			reject(new Error(message));
-		};
+      reject(new Error(message));
+    };
 
-		xhr.onerror = () => {
-			finish();
-			reject(new Error('Upload failed because the network connection ended'));
-		};
+    xhr.onerror = () => {
+      finish();
+      reject(new Error("Upload failed because the network connection ended"));
+    };
 
-		xhr.onabort = () => {
-			finish();
-			reject(new DOMException('Upload cancelled', 'AbortError'));
-		};
+    xhr.onabort = () => {
+      finish();
+      reject(new DOMException("Upload cancelled", "AbortError"));
+    };
 
-		options.signal?.addEventListener('abort', abort, { once: true });
+    options.signal?.addEventListener("abort", abort, { once: true });
 
-		if (options.signal?.aborted) {
-			abort();
+    if (options.signal?.aborted) {
+      abort();
 
-			return;
-		}
+      return;
+    }
 
-		xhr.send(file);
-	});
+    xhr.send(file);
+  });
 
-	return parseUploadResponse(body);
+  return parseUploadResponse(body);
 };
 
 export const uploadVersion = async (token: string, id: string, file: File) => {
-	const response = await request(
-		`/api/files/${encodeURIComponent(id)}/versions`,
-		token,
-		{
-			method: 'PUT',
-			headers: {
-				'Content-Type': file.type || 'application/octet-stream'
-			},
-			body: file
-		}
-	);
+  const response = await request(
+    `/api/files/${encodeURIComponent(id)}/versions`,
+    token,
+    {
+      method: "PUT",
+      headers: {
+        "Content-Type": file.type || "application/octet-stream",
+      },
+      body: file,
+    }
+  );
 
-	return parseFileMutationResponse(await response.json());
+  return parseFileMutationResponse(await response.json());
 };
 
 export const mutateFile = async (
-	token: string,
-	id: string,
-	mutation: FileMutation
+  token: string,
+  id: string,
+  mutation: FileMutation
 ) => {
-	const response = await request(
-		`/api/files/${encodeURIComponent(id)}`,
-		token,
-		{
-			method: 'PATCH',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(mutation)
-		}
-	);
+  const response = await request(
+    `/api/files/${encodeURIComponent(id)}`,
+    token,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(mutation),
+    }
+  );
 
-	return parseFileMutationResponse(await response.json());
+  return parseFileMutationResponse(await response.json());
 };
 
 export const createTag = async (token: string, input: TagCreate) => {
-	const response = await request('/api/tags', token, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(input)
-	});
+  const response = await request("/api/tags", token, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
 
-	return parseTagResponse(await response.json()).tag;
+  return parseTagResponse(await response.json()).tag;
 };
 
 export const updateTag = async (
-	token: string,
-	id: string,
-	input: TagUpdate
+  token: string,
+  id: string,
+  input: TagUpdate
 ) => {
-	const response = await request(`/api/tags/${encodeURIComponent(id)}`, token, {
-		method: 'PATCH',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(input)
-	});
+  const response = await request(`/api/tags/${encodeURIComponent(id)}`, token, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
 
-	return parseTagResponse(await response.json()).tag;
+  return parseTagResponse(await response.json()).tag;
 };
 
 export const deleteTag = async (token: string, id: string) => {
-	await request(`/api/tags/${encodeURIComponent(id)}`, token, {
-		method: 'DELETE'
-	});
+  await request(`/api/tags/${encodeURIComponent(id)}`, token, {
+    method: "DELETE",
+  });
 };
 
 export const setFileTags = async (
-	token: string,
-	id: string,
-	tags: ReadonlyArray<Pick<Tag, 'name'>>
+  token: string,
+  id: string,
+  tags: ReadonlyArray<Pick<Tag, "name">>
 ) => {
-	const response = await request(
-		`/api/files/${encodeURIComponent(id)}/tags`,
-		token,
-		{
-			method: 'PUT',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ names: tags.map((tag) => tag.name) })
-		}
-	);
+  const response = await request(
+    `/api/files/${encodeURIComponent(id)}/tags`,
+    token,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ names: tags.map((tag) => tag.name) }),
+    }
+  );
 
-	return (await parseFileTagsResponse(await response.json())).file;
+  return (await parseFileTagsResponse(await response.json())).file;
 };

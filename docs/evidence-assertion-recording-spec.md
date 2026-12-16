@@ -1,15 +1,8 @@
 # Evidence, Assertion, and Recording Technical Specification
 
-Status: proposed design for tdrive, retained in full from the upstream implementation specification.
-The assertion recorder, SQLite evidence backend, and viewer are not implemented here.
-Current proof is produced by [verify-adrive](../.agents/skills/verify-adrive/SKILL.md)
-and [verify-deployment](../.agents/skills/verify-deployment/SKILL.md).
-Existing Vitest assertions remain valid until this design is explicitly implemented.
+Status: proposed design for tdrive, retained in full from the upstream implementation specification. The assertion recorder, SQLite evidence backend, and viewer are not implemented here. Current proof is produced by [verify-adrive](../.agents/skills/verify-adrive/SKILL.md) and [verify-deployment](../.agents/skills/verify-deployment/SKILL.md). Existing Vitest assertions remain valid until this design is explicitly implemented.
 
-The API, lifecycle, storage, and assertion examples below are design examples, not current
-tdrive modules. Preserve fail-fast behavior, original failures, backend-neutral storage, and
-fresh per-test state if implementing them. tdrive credentials and private grants must be excluded
-from retained evidence regardless of whether automatic redaction is in scope.
+The API, lifecycle, storage, and assertion examples below are design examples, not current tdrive modules. Preserve fail-fast behavior, original failures, backend-neutral storage, and fresh per-test state if implementing them. tdrive credentials and private grants must be excluded from retained evidence regardless of whether automatic redaction is in scope.
 
 This specification defines Tdrive's end-to-end test evidence system from the test-authoring API through assertion recording, artifact attachment, test-run aggregation, and backend persistence. It intentionally defines a comprehensive assertion vocabulary up front. The vocabulary is not closed: future operators may be added when they provide clearer evidence than the existing operators.
 
@@ -41,31 +34,31 @@ This specification defines Tdrive's end-to-end test evidence system from the tes
 
 ```ts
 harness.test(
-	'a Workspace can be renamed',
-	({ assert, client, evidence, fixtures }) =>
-		Effect.gen(function* () {
-			const scenario = fixtures.scenarios.workspaceRename.make();
+  "a Workspace can be renamed",
+  ({ assert, client, evidence, fixtures }) =>
+    Effect.gen(function* () {
+      const scenario = fixtures.scenarios.workspaceRename.make();
 
-			const created = yield* client.tdrive.createWorkspace({
-				payload: { name: scenario.initialName }
-			});
+      const created = yield* client.tdrive.createWorkspace({
+        payload: { name: scenario.initialName },
+      });
 
-			const renamed = yield* client.tdrive.renameWorkspace({
-				params: { workspaceId: created.id },
-				payload: { name: scenario.renamedName }
-			});
+      const renamed = yield* client.tdrive.renameWorkspace({
+        params: { workspaceId: created.id },
+        payload: { name: scenario.renamedName },
+      });
 
-			assert.equal(
-				'Workspace has its renamed value',
-				renamed.name,
-				scenario.renamedName
-			);
+      assert.equal(
+        "Workspace has its renamed value",
+        renamed.name,
+        scenario.renamedName
+      );
 
-			yield* evidence.attachJson({
-				name: 'renamed-workspace',
-				value: renamed
-			});
-		})
+      yield* evidence.attachJson({
+        name: "renamed-workspace",
+        value: renamed,
+      });
+    })
 );
 ```
 
@@ -81,10 +74,10 @@ Conceptual context contract:
 
 ```ts
 interface TdriveTestContext {
-	readonly assert: ITestAssert;
-	readonly client: ITdriveApiClient;
-	readonly evidence: ITestEvidence;
-	readonly fixtures: FixtureRegistry;
+  readonly assert: ITestAssert;
+  readonly client: ITdriveApiClient;
+  readonly evidence: ITestEvidence;
+  readonly fixtures: FixtureRegistry;
 }
 ```
 
@@ -158,9 +151,9 @@ Every assertion takes a nonempty description as its first argument:
 
 ```ts
 assert.equal(
-	'renaming applies the requested Workspace name',
-	renamed.name,
-	renamedName
+  "renaming applies the requested Workspace name",
+  renamed.name,
+  renamedName
 );
 ```
 
@@ -172,23 +165,23 @@ Every assertion shares this envelope:
 
 ```ts
 interface TestAssertionRecord {
-	readonly id: TestAssertionId;
-	readonly testExecutionId: TestExecutionId;
-	readonly sequence: number;
-	readonly groupPath: ReadonlyArray<string>;
-	readonly description: string;
-	readonly startedAt: DateTime.Utc;
-	readonly durationMs: number;
-	readonly operation: TestAssertionOperation;
-	readonly outcome: TestAssertionOutcome;
+  readonly id: TestAssertionId;
+  readonly testExecutionId: TestExecutionId;
+  readonly sequence: number;
+  readonly groupPath: ReadonlyArray<string>;
+  readonly description: string;
+  readonly startedAt: DateTime.Utc;
+  readonly durationMs: number;
+  readonly operation: TestAssertionOperation;
+  readonly outcome: TestAssertionOutcome;
 }
 
 type TestAssertionOutcome =
-	| { readonly _tag: 'Passed' }
-	| {
-			readonly _tag: 'Failed';
-			readonly error: RecordedAssertionError;
-	  };
+  | { readonly _tag: "Passed" }
+  | {
+      readonly _tag: "Failed";
+      readonly error: RecordedAssertionError;
+    };
 ```
 
 `TestAssertionOperation` is a tagged union. Each assertion method owns one operation variant containing only the fields meaningful to that operator.
@@ -197,21 +190,21 @@ Example pass:
 
 ```json
 {
-	"id": "assertion_test-01_0",
-	"testExecutionId": "test-execution_01",
-	"sequence": 0,
-	"groupPath": [],
-	"description": "Workspace has its renamed value",
-	"startedAt": "2026-08-17T14:22:31.441Z",
-	"durationMs": 0,
-	"operation": {
-		"_tag": "Equal",
-		"actual": "Renamed Workspace",
-		"expected": "Renamed Workspace"
-	},
-	"outcome": {
-		"_tag": "Passed"
-	}
+  "id": "assertion_test-01_0",
+  "testExecutionId": "test-execution_01",
+  "sequence": 0,
+  "groupPath": [],
+  "description": "Workspace has its renamed value",
+  "startedAt": "2026-08-17T14:22:31.441Z",
+  "durationMs": 0,
+  "operation": {
+    "_tag": "Equal",
+    "actual": "Renamed Workspace",
+    "expected": "Renamed Workspace"
+  },
+  "outcome": {
+    "_tag": "Passed"
+  }
 }
 ```
 
@@ -219,26 +212,26 @@ Example failure:
 
 ```json
 {
-	"id": "assertion_test-01_0",
-	"testExecutionId": "test-execution_01",
-	"sequence": 0,
-	"groupPath": [],
-	"description": "Workspace has its renamed value",
-	"startedAt": "2026-08-17T14:22:31.441Z",
-	"durationMs": 1,
-	"operation": {
-		"_tag": "Equal",
-		"actual": "Initial Workspace",
-		"expected": "Renamed Workspace"
-	},
-	"outcome": {
-		"_tag": "Failed",
-		"error": {
-			"name": "AssertionError",
-			"message": "Workspace has its renamed value",
-			"stack": "AssertionError: Workspace has its renamed value..."
-		}
-	}
+  "id": "assertion_test-01_0",
+  "testExecutionId": "test-execution_01",
+  "sequence": 0,
+  "groupPath": [],
+  "description": "Workspace has its renamed value",
+  "startedAt": "2026-08-17T14:22:31.441Z",
+  "durationMs": 1,
+  "operation": {
+    "_tag": "Equal",
+    "actual": "Initial Workspace",
+    "expected": "Renamed Workspace"
+  },
+  "outcome": {
+    "_tag": "Failed",
+    "error": {
+      "name": "AssertionError",
+      "message": "Workspace has its renamed value",
+      "stack": "AssertionError: Workspace has its renamed value..."
+    }
+  }
 }
 ```
 
@@ -275,46 +268,46 @@ The interface is comprehensive but extensible. Adding a future assertion require
 
 ```ts
 interface ITestAssert {
-	readonly equal: <A>(description: string, actual: A, expected: A) => void;
-	readonly notEqual: <A>(description: string, actual: A, unexpected: A) => void;
-	readonly deepEqual: <A>(description: string, actual: A, expected: A) => void;
-	readonly notDeepEqual: <A>(
-		description: string,
-		actual: A,
-		unexpected: A
-	) => void;
+  readonly equal: <A>(description: string, actual: A, expected: A) => void;
+  readonly notEqual: <A>(description: string, actual: A, unexpected: A) => void;
+  readonly deepEqual: <A>(description: string, actual: A, expected: A) => void;
+  readonly notDeepEqual: <A>(
+    description: string,
+    actual: A,
+    unexpected: A
+  ) => void;
 }
 ```
 
-| Method         | Semantics                              | Recorded operation                             |
-| -------------- | -------------------------------------- | ---------------------------------------------- |
-| `equal`        | strict equality                        | `{ _tag: "Equal", actual, expected }`          |
-| `notEqual`     | strict inequality                      | `{ _tag: "NotEqual", actual, unexpected }`     |
-| `deepEqual`    | strict recursive structural equality   | `{ _tag: "DeepEqual", actual, expected }`      |
+| Method | Semantics | Recorded operation |
+| --- | --- | --- |
+| `equal` | strict equality | `{ _tag: "Equal", actual, expected }` |
+| `notEqual` | strict inequality | `{ _tag: "NotEqual", actual, unexpected }` |
+| `deepEqual` | strict recursive structural equality | `{ _tag: "DeepEqual", actual, expected }` |
 | `notDeepEqual` | strict recursive structural inequality | `{ _tag: "NotDeepEqual", actual, unexpected }` |
 
 ### Allowed outcomes
 
 ```ts
 interface ITestAssert {
-	readonly oneOf: <A>(
-		description: string,
-		actual: A,
-		expected: ReadonlyArray<A>
-	) => void;
+  readonly oneOf: <A>(
+    description: string,
+    actual: A,
+    expected: ReadonlyArray<A>
+  ) => void;
 
-	readonly deepOneOf: <A>(
-		description: string,
-		actual: A,
-		expected: ReadonlyArray<A>
-	) => void;
+  readonly deepOneOf: <A>(
+    description: string,
+    actual: A,
+    expected: ReadonlyArray<A>
+  ) => void;
 }
 ```
 
-| Method      | Semantics                         | Recorded operation                        |
-| ----------- | --------------------------------- | ----------------------------------------- |
-| `oneOf`     | strictly equals one allowed value | `{ _tag: "OneOf", actual, expected }`     |
-| `deepOneOf` | deeply equals one allowed value   | `{ _tag: "DeepOneOf", actual, expected }` |
+| Method | Semantics | Recorded operation |
+| --- | --- | --- |
+| `oneOf` | strictly equals one allowed value | `{ _tag: "OneOf", actual, expected }` |
+| `deepOneOf` | deeply equals one allowed value | `{ _tag: "DeepOneOf", actual, expected }` |
 
 These operators are the preferred way to assert legal final outcomes of concurrent operations without assuming request arrival order.
 
@@ -322,22 +315,22 @@ These operators are the preferred way to assert legal final outcomes of concurre
 
 ```ts
 interface ITestAssert {
-	readonly isTrue: (description: string, actual: boolean) => void;
-	readonly isFalse: (description: string, actual: boolean) => void;
+  readonly isTrue: (description: string, actual: boolean) => void;
+  readonly isFalse: (description: string, actual: boolean) => void;
 
-	readonly isDefined: <A>(
-		description: string,
-		actual: A | null | undefined
-	) => A;
+  readonly isDefined: <A>(
+    description: string,
+    actual: A | null | undefined
+  ) => A;
 
-	readonly isUndefined: <A>(description: string, actual: A) => void;
-	readonly isNull: <A>(description: string, actual: A) => void;
+  readonly isUndefined: <A>(description: string, actual: A) => void;
+  readonly isNull: <A>(description: string, actual: A) => void;
 
-	readonly instanceOf: <A, B>(
-		description: string,
-		actual: B,
-		expected: abstract new (...args: never[]) => A
-	) => B & A;
+  readonly instanceOf: <A, B>(
+    description: string,
+    actual: B,
+    expected: abstract new (...args: never[]) => A
+  ) => B & A;
 }
 ```
 
@@ -358,46 +351,46 @@ The API intentionally omits vague truthiness and falsiness assertions. Boolean g
 type OrderedTestValue = number | bigint;
 
 interface ITestAssert {
-	readonly greaterThan: (
-		description: string,
-		actual: OrderedTestValue,
-		expected: OrderedTestValue
-	) => void;
+  readonly greaterThan: (
+    description: string,
+    actual: OrderedTestValue,
+    expected: OrderedTestValue
+  ) => void;
 
-	readonly greaterThanOrEqual: (
-		description: string,
-		actual: OrderedTestValue,
-		expected: OrderedTestValue
-	) => void;
+  readonly greaterThanOrEqual: (
+    description: string,
+    actual: OrderedTestValue,
+    expected: OrderedTestValue
+  ) => void;
 
-	readonly lessThan: (
-		description: string,
-		actual: OrderedTestValue,
-		expected: OrderedTestValue
-	) => void;
+  readonly lessThan: (
+    description: string,
+    actual: OrderedTestValue,
+    expected: OrderedTestValue
+  ) => void;
 
-	readonly lessThanOrEqual: (
-		description: string,
-		actual: OrderedTestValue,
-		expected: OrderedTestValue
-	) => void;
+  readonly lessThanOrEqual: (
+    description: string,
+    actual: OrderedTestValue,
+    expected: OrderedTestValue
+  ) => void;
 
-	readonly closeTo: (
-		description: string,
-		actual: number,
-		expected: number,
-		tolerance: number
-	) => void;
+  readonly closeTo: (
+    description: string,
+    actual: number,
+    expected: number,
+    tolerance: number
+  ) => void;
 
-	readonly between: (
-		description: string,
-		actual: OrderedTestValue,
-		minimum: OrderedTestValue,
-		maximum: OrderedTestValue
-	) => void;
+  readonly between: (
+    description: string,
+    actual: OrderedTestValue,
+    minimum: OrderedTestValue,
+    maximum: OrderedTestValue
+  ) => void;
 
-	readonly isFinite: (description: string, actual: number) => void;
-	readonly isNaN: (description: string, actual: number) => void;
+  readonly isFinite: (description: string, actual: number) => void;
+  readonly isNaN: (description: string, actual: number) => void;
 }
 ```
 
@@ -418,110 +411,110 @@ interface ITestAssert {
 
 ```ts
 interface ITestAssert {
-	readonly match: (
-		description: string,
-		actual: string,
-		expected: RegExp
-	) => void;
-	readonly notMatch: (
-		description: string,
-		actual: string,
-		unexpected: RegExp
-	) => void;
-	readonly containsText: (
-		description: string,
-		actual: string,
-		expected: string
-	) => void;
-	readonly notContainsText: (
-		description: string,
-		actual: string,
-		unexpected: string
-	) => void;
-	readonly startsWith: (
-		description: string,
-		actual: string,
-		expected: string
-	) => void;
-	readonly endsWith: (
-		description: string,
-		actual: string,
-		expected: string
-	) => void;
+  readonly match: (
+    description: string,
+    actual: string,
+    expected: RegExp
+  ) => void;
+  readonly notMatch: (
+    description: string,
+    actual: string,
+    unexpected: RegExp
+  ) => void;
+  readonly containsText: (
+    description: string,
+    actual: string,
+    expected: string
+  ) => void;
+  readonly notContainsText: (
+    description: string,
+    actual: string,
+    unexpected: string
+  ) => void;
+  readonly startsWith: (
+    description: string,
+    actual: string,
+    expected: string
+  ) => void;
+  readonly endsWith: (
+    description: string,
+    actual: string,
+    expected: string
+  ) => void;
 }
 ```
 
-| Method            | Recorded operation                                            |
-| ----------------- | ------------------------------------------------------------- |
-| `match`           | `{ _tag: "Match", actual, expected: { source, flags } }`      |
-| `notMatch`        | `{ _tag: "NotMatch", actual, unexpected: { source, flags } }` |
-| `containsText`    | `{ _tag: "ContainsText", actual, expected }`                  |
-| `notContainsText` | `{ _tag: "NotContainsText", actual, unexpected }`             |
-| `startsWith`      | `{ _tag: "StartsWith", actual, expected }`                    |
-| `endsWith`        | `{ _tag: "EndsWith", actual, expected }`                      |
+| Method | Recorded operation |
+| --- | --- |
+| `match` | `{ _tag: "Match", actual, expected: { source, flags } }` |
+| `notMatch` | `{ _tag: "NotMatch", actual, unexpected: { source, flags } }` |
+| `containsText` | `{ _tag: "ContainsText", actual, expected }` |
+| `notContainsText` | `{ _tag: "NotContainsText", actual, unexpected }` |
+| `startsWith` | `{ _tag: "StartsWith", actual, expected }` |
+| `endsWith` | `{ _tag: "EndsWith", actual, expected }` |
 
 ### Collections
 
 ```ts
 interface ITestAssert {
-	readonly includes: <A>(
-		description: string,
-		actual: ReadonlyArray<A>,
-		expected: A
-	) => void;
+  readonly includes: <A>(
+    description: string,
+    actual: ReadonlyArray<A>,
+    expected: A
+  ) => void;
 
-	readonly notIncludes: <A>(
-		description: string,
-		actual: ReadonlyArray<A>,
-		unexpected: A
-	) => void;
+  readonly notIncludes: <A>(
+    description: string,
+    actual: ReadonlyArray<A>,
+    unexpected: A
+  ) => void;
 
-	readonly hasLength: (
-		description: string,
-		actual: { readonly length: number },
-		expected: number
-	) => void;
+  readonly hasLength: (
+    description: string,
+    actual: { readonly length: number },
+    expected: number
+  ) => void;
 
-	readonly hasSize: (
-		description: string,
-		actual: { readonly size: number },
-		expected: number
-	) => void;
+  readonly hasSize: (
+    description: string,
+    actual: { readonly size: number },
+    expected: number
+  ) => void;
 
-	readonly isEmpty: (
-		description: string,
-		actual: { readonly length: number } | { readonly size: number }
-	) => void;
+  readonly isEmpty: (
+    description: string,
+    actual: { readonly length: number } | { readonly size: number }
+  ) => void;
 
-	readonly isNotEmpty: (
-		description: string,
-		actual: { readonly length: number } | { readonly size: number }
-	) => void;
+  readonly isNotEmpty: (
+    description: string,
+    actual: { readonly length: number } | { readonly size: number }
+  ) => void;
 
-	readonly sameMembers: <A>(
-		description: string,
-		actual: ReadonlyArray<A>,
-		expected: ReadonlyArray<A>
-	) => void;
+  readonly sameMembers: <A>(
+    description: string,
+    actual: ReadonlyArray<A>,
+    expected: ReadonlyArray<A>
+  ) => void;
 
-	readonly sameDeepMembers: <A>(
-		description: string,
-		actual: ReadonlyArray<A>,
-		expected: ReadonlyArray<A>
-	) => void;
+  readonly sameDeepMembers: <A>(
+    description: string,
+    actual: ReadonlyArray<A>,
+    expected: ReadonlyArray<A>
+  ) => void;
 }
 ```
 
-| Method            | Semantics                               | Recorded operation                                    |
-| ----------------- | --------------------------------------- | ----------------------------------------------------- |
-| `includes`        | contains a strictly equal item          | `{ _tag: "Includes", actual, expected }`              |
-| `notIncludes`     | excludes a strictly equal item          | `{ _tag: "NotIncludes", actual, unexpected }`         |
-| `hasLength`       | string or array-like length             | `{ _tag: "HasLength", actualLength, expectedLength }` |
-| `hasSize`         | Map or Set-like size                    | `{ _tag: "HasSize", actualSize, expectedSize }`       |
-| `isEmpty`         | length or size is zero                  | `{ _tag: "IsEmpty", actualSize }`                     |
-| `isNotEmpty`      | length or size is nonzero               | `{ _tag: "IsNotEmpty", actualSize }`                  |
-| `sameMembers`     | same strict members regardless of order | `{ _tag: "SameMembers", actual, expected }`           |
-| `sameDeepMembers` | same deep members regardless of order   | `{ _tag: "SameDeepMembers", actual, expected }`       |
+| Method | Semantics | Recorded operation |
+| --- | --- | --- |
+| `includes` | contains a strictly equal item | `{ _tag: "Includes", actual, expected }` |
+| `notIncludes` | excludes a strictly equal item | `{ _tag: "NotIncludes", actual, unexpected }` |
+| `hasLength` | string or array-like length | `{ _tag: "HasLength", actualLength, expectedLength }` |
+| `hasSize` | Map or Set-like size | `{ _tag: "HasSize", actualSize, expectedSize }` |
+| `isEmpty` | length or size is zero | `{ _tag: "IsEmpty", actualSize }` |
+| `isNotEmpty` | length or size is nonzero | `{ _tag: "IsNotEmpty", actualSize }` |
+| `sameMembers` | same strict members regardless of order | `{ _tag: "SameMembers", actual, expected }` |
+| `sameDeepMembers` | same deep members regardless of order | `{ _tag: "SameDeepMembers", actual, expected }` |
 
 Member comparisons account for duplicate counts. `["a", "a"]` does not have the same members as `["a"]`.
 
@@ -529,17 +522,17 @@ Member comparisons account for duplicate counts. `["a", "a"]` does not have the 
 
 ```ts
 interface ITestAssert {
-	readonly hasProperty: <A extends object, K extends PropertyKey>(
-		description: string,
-		actual: A,
-		expected: K
-	) => A & { readonly [P in K]: unknown };
+  readonly hasProperty: <A extends object, K extends PropertyKey>(
+    description: string,
+    actual: A,
+    expected: K
+  ) => A & { readonly [P in K]: unknown };
 
-	readonly notHasProperty: <A extends object>(
-		description: string,
-		actual: A,
-		unexpected: PropertyKey
-	) => void;
+  readonly notHasProperty: <A extends object>(
+    description: string,
+    actual: A,
+    unexpected: PropertyKey
+  ) => void;
 }
 ```
 
@@ -554,26 +547,26 @@ These operators check own properties. Tests compare a property's value with anot
 
 ```ts
 interface ITestAssert {
-	readonly throws: (description: string, operation: () => unknown) => unknown;
+  readonly throws: (description: string, operation: () => unknown) => unknown;
 
-	readonly throwsInstanceOf: <A extends Error>(
-		description: string,
-		operation: () => unknown,
-		expected: abstract new (...args: never[]) => A
-	) => A;
+  readonly throwsInstanceOf: <A extends Error>(
+    description: string,
+    operation: () => unknown,
+    expected: abstract new (...args: never[]) => A
+  ) => A;
 
-	readonly doesNotThrow: <A>(description: string, operation: () => A) => A;
+  readonly doesNotThrow: <A>(description: string, operation: () => A) => A;
 
-	readonly fail: (description: string, actual: unknown) => never;
+  readonly fail: (description: string, actual: unknown) => never;
 }
 ```
 
-| Method             | Recorded operation                                         |
-| ------------------ | ---------------------------------------------------------- |
-| `throws`           | `{ _tag: "Throws", actualError }`                          |
+| Method | Recorded operation |
+| --- | --- |
+| `throws` | `{ _tag: "Throws", actualError }` |
 | `throwsInstanceOf` | `{ _tag: "ThrowsInstanceOf", actualError, expectedClass }` |
-| `doesNotThrow`     | `{ _tag: "DoesNotThrow", completion }`                     |
-| `fail`             | `{ _tag: "Fail", actual }`                                 |
+| `doesNotThrow` | `{ _tag: "DoesNotThrow", completion }` |
+| `fail` | `{ _tag: "Fail", actual }` |
 
 `doesNotThrow` records completion as `Observed` only when the callback returns. If the callback throws, completion is `NotObserved`, Node's assertion implementation converts the callback error into an `AssertionError`, and that same assertion error is recorded and rethrown.
 
@@ -583,9 +576,9 @@ Effect failures remain values and do not use Promise-style rejection assertions:
 const error = yield * operation.pipe(Effect.flip);
 
 assert.instanceOf(
-	'unknown Workspace returns the public not-found error',
-	error,
-	WorkspaceNotFoundApiError
+  "unknown Workspace returns the public not-found error",
+  error,
+  WorkspaceNotFoundApiError
 );
 ```
 
@@ -595,12 +588,12 @@ A specific operator is always preferred. A named predicate assertion exists for 
 
 ```ts
 interface ITestAssert {
-	readonly satisfies: <A>(
-		description: string,
-		actual: A,
-		expectation: string,
-		predicate: (actual: A) => boolean
-	) => void;
+  readonly satisfies: <A>(
+    description: string,
+    actual: A,
+    expectation: string,
+    predicate: (actual: A) => boolean
+  ) => void;
 }
 ```
 
@@ -608,9 +601,9 @@ Recording:
 
 ```json
 {
-	"_tag": "Satisfies",
-	"actual": { "state": "active" },
-	"expectation": "state and timestamps form a legal active Workspace"
+  "_tag": "Satisfies",
+  "actual": { "state": "active" },
+  "expectation": "state and timestamps form a legal active Workspace"
 }
 ```
 
@@ -622,39 +615,39 @@ Eventually assertions poll an Effect with explicit bounds and record one final a
 
 ```ts
 interface EventuallyAssertionOptions {
-	readonly timeout: Duration.Duration;
-	readonly interval: Duration.Duration;
+  readonly timeout: Duration.Duration;
+  readonly interval: Duration.Duration;
 }
 
 interface ITestAssert {
-	readonly eventuallyEqual: <A, E, R>(
-		description: string,
-		actual: Effect.Effect<A, E, R>,
-		expected: A,
-		options: EventuallyAssertionOptions
-	) => Effect.Effect<void, E | TestAssertionError, R>;
+  readonly eventuallyEqual: <A, E, R>(
+    description: string,
+    actual: Effect.Effect<A, E, R>,
+    expected: A,
+    options: EventuallyAssertionOptions
+  ) => Effect.Effect<void, E | TestAssertionError, R>;
 
-	readonly eventuallyDeepEqual: <A, E, R>(
-		description: string,
-		actual: Effect.Effect<A, E, R>,
-		expected: A,
-		options: EventuallyAssertionOptions
-	) => Effect.Effect<void, E | TestAssertionError, R>;
+  readonly eventuallyDeepEqual: <A, E, R>(
+    description: string,
+    actual: Effect.Effect<A, E, R>,
+    expected: A,
+    options: EventuallyAssertionOptions
+  ) => Effect.Effect<void, E | TestAssertionError, R>;
 
-	readonly eventuallyMatch: <E, R>(
-		description: string,
-		actual: Effect.Effect<string, E, R>,
-		expected: RegExp,
-		options: EventuallyAssertionOptions
-	) => Effect.Effect<void, E | TestAssertionError, R>;
+  readonly eventuallyMatch: <E, R>(
+    description: string,
+    actual: Effect.Effect<string, E, R>,
+    expected: RegExp,
+    options: EventuallyAssertionOptions
+  ) => Effect.Effect<void, E | TestAssertionError, R>;
 
-	readonly eventuallySatisfies: <A, E, R>(
-		description: string,
-		actual: Effect.Effect<A, E, R>,
-		expectation: string,
-		predicate: (actual: A) => boolean,
-		options: EventuallyAssertionOptions
-	) => Effect.Effect<void, E | TestAssertionError, R>;
+  readonly eventuallySatisfies: <A, E, R>(
+    description: string,
+    actual: Effect.Effect<A, E, R>,
+    expectation: string,
+    predicate: (actual: A) => boolean,
+    options: EventuallyAssertionOptions
+  ) => Effect.Effect<void, E | TestAssertionError, R>;
 }
 ```
 
@@ -662,16 +655,16 @@ Recorded operations include the final observation, expected value or expectation
 
 ```json
 {
-	"_tag": "EventuallyEqual",
-	"observation": {
-		"_tag": "Observed",
-		"value": "archived"
-	},
-	"expected": "archived",
-	"attempts": 3,
-	"timeoutMs": 10000,
-	"intervalMs": 100,
-	"elapsedMs": 200
+  "_tag": "EventuallyEqual",
+  "observation": {
+    "_tag": "Observed",
+    "value": "archived"
+  },
+  "expected": "archived",
+  "attempts": 3,
+  "timeoutMs": 10000,
+  "intervalMs": 100,
+  "elapsedMs": 200
 }
 ```
 
@@ -683,24 +676,24 @@ Groups organize assertion evidence. They are not assertions and do not increment
 
 ```ts
 interface ITestAssert {
-	readonly group: <A>(description: string, run: () => A) => A;
+  readonly group: <A>(description: string, run: () => A) => A;
 
-	readonly groupEffect: <A, E, R>(
-		description: string,
-		effect: Effect.Effect<A, E, R>
-	) => Effect.Effect<A, E, R>;
+  readonly groupEffect: <A, E, R>(
+    description: string,
+    effect: Effect.Effect<A, E, R>
+  ) => Effect.Effect<A, E, R>;
 
-	readonly each: <A>(
-		description: string,
-		values: ReadonlyArray<A>,
-		run: (value: A, index: number) => void
-	) => void;
+  readonly each: <A>(
+    description: string,
+    values: ReadonlyArray<A>,
+    run: (value: A, index: number) => void
+  ) => void;
 
-	readonly eachEffect: <A, E, R>(
-		description: string,
-		values: ReadonlyArray<A>,
-		run: (value: A, index: number) => Effect.Effect<void, E, R>
-	) => Effect.Effect<void, E, R>;
+  readonly eachEffect: <A, E, R>(
+    description: string,
+    values: ReadonlyArray<A>,
+    run: (value: A, index: number) => Effect.Effect<void, E, R>
+  ) => Effect.Effect<void, E, R>;
 }
 ```
 
@@ -708,8 +701,8 @@ Nested assertions record their full group path:
 
 ```json
 {
-	"groupPath": ["renamed Workspace preserves identity", "persistent fields"],
-	"description": "Workspace creation time is unchanged"
+  "groupPath": ["renamed Workspace preserves identity", "persistent fields"],
+  "description": "Workspace creation time is unchanged"
 }
 ```
 
@@ -748,29 +741,29 @@ Attachments belong to the current test execution. Methods are Effectful because 
 
 ```ts
 interface ITestEvidence {
-	readonly attach: (
-		input: TestEvidenceAttachment
-	) => Effect.Effect<TestArtifactRef, TestEvidenceError>;
+  readonly attach: (
+    input: TestEvidenceAttachment
+  ) => Effect.Effect<TestArtifactRef, TestEvidenceError>;
 
-	readonly attachFile: (
-		input: FileEvidenceAttachment
-	) => Effect.Effect<TestArtifactRef, TestEvidenceError>;
+  readonly attachFile: (
+    input: FileEvidenceAttachment
+  ) => Effect.Effect<TestArtifactRef, TestEvidenceError>;
 
-	readonly attachScreenshot: (
-		input: ScreenshotEvidenceAttachment
-	) => Effect.Effect<TestArtifactRef, TestEvidenceError>;
+  readonly attachScreenshot: (
+    input: ScreenshotEvidenceAttachment
+  ) => Effect.Effect<TestArtifactRef, TestEvidenceError>;
 
-	readonly attachVideo: (
-		input: VideoEvidenceAttachment
-	) => Effect.Effect<TestArtifactRef, TestEvidenceError>;
+  readonly attachVideo: (
+    input: VideoEvidenceAttachment
+  ) => Effect.Effect<TestArtifactRef, TestEvidenceError>;
 
-	readonly attachText: (
-		input: TextEvidenceAttachment
-	) => Effect.Effect<TestArtifactRef, TestEvidenceError>;
+  readonly attachText: (
+    input: TextEvidenceAttachment
+  ) => Effect.Effect<TestArtifactRef, TestEvidenceError>;
 
-	readonly attachJson: (
-		input: JsonEvidenceAttachment
-	) => Effect.Effect<TestArtifactRef, TestEvidenceError>;
+  readonly attachJson: (
+    input: JsonEvidenceAttachment
+  ) => Effect.Effect<TestArtifactRef, TestEvidenceError>;
 }
 ```
 
@@ -778,54 +771,54 @@ Generic attachment input follows the useful portion of Playwright's `testInfo.at
 
 ```ts
 type TestEvidenceSource =
-	| { readonly _tag: 'Path'; readonly path: string }
-	| { readonly _tag: 'Bytes'; readonly body: Uint8Array };
+  | { readonly _tag: "Path"; readonly path: string }
+  | { readonly _tag: "Bytes"; readonly body: Uint8Array };
 
 type TestEvidenceAttachment =
-	| {
-			readonly name: string;
-			readonly contentType: string;
-			readonly source: {
-				readonly _tag: 'Path';
-				readonly path: string;
-			};
-	  }
-	| {
-			readonly name: string;
-			readonly contentType: string;
-			readonly source: {
-				readonly _tag: 'Bytes';
-				readonly body: Uint8Array;
-			};
-	  };
+  | {
+      readonly name: string;
+      readonly contentType: string;
+      readonly source: {
+        readonly _tag: "Path";
+        readonly path: string;
+      };
+    }
+  | {
+      readonly name: string;
+      readonly contentType: string;
+      readonly source: {
+        readonly _tag: "Bytes";
+        readonly body: Uint8Array;
+      };
+    };
 ```
 
 Convenience file-like attachments accept the same path-or-bytes source model:
 
 ```ts
 interface FileEvidenceAttachment {
-	readonly name: string;
-	readonly source: TestEvidenceSource;
-	readonly contentType?: string;
+  readonly name: string;
+  readonly source: TestEvidenceSource;
+  readonly contentType?: string;
 }
 
 interface ScreenshotEvidenceAttachment {
-	readonly name: string;
-	readonly source: TestEvidenceSource;
-	readonly contentType?: 'image/png' | 'image/jpeg';
+  readonly name: string;
+  readonly source: TestEvidenceSource;
+  readonly contentType?: "image/png" | "image/jpeg";
 }
 
 type VideoEvidenceAttachment =
-	| {
-			readonly name: string;
-			readonly source: { readonly _tag: 'Path'; readonly path: string };
-			readonly contentType?: string;
-	  }
-	| {
-			readonly name: string;
-			readonly source: { readonly _tag: 'Bytes'; readonly body: Uint8Array };
-			readonly contentType: string;
-	  };
+  | {
+      readonly name: string;
+      readonly source: { readonly _tag: "Path"; readonly path: string };
+      readonly contentType?: string;
+    }
+  | {
+      readonly name: string;
+      readonly source: { readonly _tag: "Bytes"; readonly body: Uint8Array };
+      readonly contentType: string;
+    };
 ```
 
 Path-based file and video attachments infer media type from the extension. Byte-based files default to `application/octet-stream`; byte-based videos require an explicit media type. Screenshots default to PNG.
@@ -871,56 +864,56 @@ Conceptual aggregate:
 
 ```ts
 interface TestRun {
-	readonly id: TestRunId;
-	readonly target: TdriveTestTarget;
-	readonly stage: TestStage;
-	readonly status: TestRunStatus;
-	readonly startedAt: DateTime.Utc;
-	readonly timing: TestRunTiming;
-	readonly tests: ReadonlyArray<TestRecord>;
+  readonly id: TestRunId;
+  readonly target: TdriveTestTarget;
+  readonly stage: TestStage;
+  readonly status: TestRunStatus;
+  readonly startedAt: DateTime.Utc;
+  readonly timing: TestRunTiming;
+  readonly tests: ReadonlyArray<TestRecord>;
 }
 
 interface TestRecord {
-	readonly id: TestId;
-	readonly name: string;
-	readonly registrationIndex: number;
-	readonly executions: ReadonlyArray<TestExecution>;
+  readonly id: TestId;
+  readonly name: string;
+  readonly registrationIndex: number;
+  readonly executions: ReadonlyArray<TestExecution>;
 }
 
 type TestExecution =
-	| {
-			readonly _tag: 'Pending';
-			readonly id: TestExecutionId;
-			readonly attempt: number;
-			readonly status: 'pending';
-	  }
-	| {
-			readonly _tag: 'Running';
-			readonly id: TestExecutionId;
-			readonly attempt: number;
-			readonly status: 'running';
-			readonly startedAt: DateTime.Utc;
-			readonly assertions: ReadonlyArray<TestAssertionRecord>;
-			readonly artifacts: ReadonlyArray<TestArtifactRef>;
-	  }
-	| {
-			readonly _tag: 'Finished';
-			readonly id: TestExecutionId;
-			readonly attempt: number;
-			readonly status: 'passed' | 'failed' | 'interrupted' | 'timed_out';
-			readonly startedAt: DateTime.Utc;
-			readonly finishedAt: DateTime.Utc;
-			readonly durationMs: number;
-			readonly assertions: ReadonlyArray<TestAssertionRecord>;
-			readonly artifacts: ReadonlyArray<TestArtifactRef>;
-	  }
-	| {
-			readonly _tag: 'Skipped';
-			readonly id: TestExecutionId;
-			readonly attempt: number;
-			readonly status: 'skipped';
-			readonly finishedAt: DateTime.Utc;
-	  };
+  | {
+      readonly _tag: "Pending";
+      readonly id: TestExecutionId;
+      readonly attempt: number;
+      readonly status: "pending";
+    }
+  | {
+      readonly _tag: "Running";
+      readonly id: TestExecutionId;
+      readonly attempt: number;
+      readonly status: "running";
+      readonly startedAt: DateTime.Utc;
+      readonly assertions: ReadonlyArray<TestAssertionRecord>;
+      readonly artifacts: ReadonlyArray<TestArtifactRef>;
+    }
+  | {
+      readonly _tag: "Finished";
+      readonly id: TestExecutionId;
+      readonly attempt: number;
+      readonly status: "passed" | "failed" | "interrupted" | "timed_out";
+      readonly startedAt: DateTime.Utc;
+      readonly finishedAt: DateTime.Utc;
+      readonly durationMs: number;
+      readonly assertions: ReadonlyArray<TestAssertionRecord>;
+      readonly artifacts: ReadonlyArray<TestArtifactRef>;
+    }
+  | {
+      readonly _tag: "Skipped";
+      readonly id: TestExecutionId;
+      readonly attempt: number;
+      readonly status: "skipped";
+      readonly finishedAt: DateTime.Utc;
+    };
 ```
 
 Execution lifecycle variants carry only timestamps that truthfully exist. A pending or skipped execution has no false `startedAt`; a finished execution always has complete timing and evidence.
@@ -955,45 +948,45 @@ Test authors never call storage directly.
 
 ```ts
 interface ITestRunStorage {
-	readonly createTestRun: (
-		run: TestRun
-	) => Effect.Effect<void, TestRunStorageError>;
+  readonly createTestRun: (
+    run: TestRun
+  ) => Effect.Effect<void, TestRunStorageError>;
 
-	readonly findTestRun: (
-		runId: TestRunId
-	) => Effect.Effect<Option.Option<TestRun>, TestRunStorageError>;
+  readonly findTestRun: (
+    runId: TestRunId
+  ) => Effect.Effect<Option.Option<TestRun>, TestRunStorageError>;
 
-	readonly listTestRuns: (
-		query: TestRunQuery
-	) => Effect.Effect<ReadonlyArray<TestRunSummary>, TestRunStorageError>;
+  readonly listTestRuns: (
+    query: TestRunQuery
+  ) => Effect.Effect<ReadonlyArray<TestRunSummary>, TestRunStorageError>;
 
-	readonly updateTestRun: (
-		run: TestRun
-	) => Effect.Effect<void, TestRunStorageError>;
+  readonly updateTestRun: (
+    run: TestRun
+  ) => Effect.Effect<void, TestRunStorageError>;
 
-	readonly deleteTestRun: (
-		runId: TestRunId
-	) => Effect.Effect<void, TestRunStorageError>;
+  readonly deleteTestRun: (
+    runId: TestRunId
+  ) => Effect.Effect<void, TestRunStorageError>;
 
-	readonly createTestArtifact: (
-		artifact: TestArtifactWrite
-	) => Effect.Effect<TestArtifactRef, TestRunStorageError>;
+  readonly createTestArtifact: (
+    artifact: TestArtifactWrite
+  ) => Effect.Effect<TestArtifactRef, TestRunStorageError>;
 
-	readonly findTestArtifact: (
-		artifactId: TestArtifactId
-	) => Effect.Effect<Option.Option<TestArtifact>, TestRunStorageError>;
+  readonly findTestArtifact: (
+    artifactId: TestArtifactId
+  ) => Effect.Effect<Option.Option<TestArtifact>, TestRunStorageError>;
 
-	readonly listTestArtifacts: (
-		runId: TestRunId
-	) => Effect.Effect<ReadonlyArray<TestArtifactRef>, TestRunStorageError>;
+  readonly listTestArtifacts: (
+    runId: TestRunId
+  ) => Effect.Effect<ReadonlyArray<TestArtifactRef>, TestRunStorageError>;
 
-	readonly updateTestArtifact: (
-		artifact: TestArtifactWrite
-	) => Effect.Effect<TestArtifactRef, TestRunStorageError>;
+  readonly updateTestArtifact: (
+    artifact: TestArtifactWrite
+  ) => Effect.Effect<TestArtifactRef, TestRunStorageError>;
 
-	readonly deleteTestArtifact: (
-		artifactId: TestArtifactId
-	) => Effect.Effect<void, TestRunStorageError>;
+  readonly deleteTestArtifact: (
+    artifactId: TestArtifactId
+  ) => Effect.Effect<void, TestRunStorageError>;
 }
 ```
 
@@ -1136,8 +1129,8 @@ Runtime modules import tags and Layers, never service constructors. The harness 
 
 ```ts
 const evidenceCapabilitiesLayer = testExecutionEvidenceLayer({
-	runId,
-	testExecutionId
+  runId,
+  testExecutionId,
 });
 
 const assert = yield * TestAssert;

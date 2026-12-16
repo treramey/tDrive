@@ -1,180 +1,181 @@
-import { Context } from 'runed';
-import { signInWithPasskey, passkeyMessage } from './passkeys';
-import {
-	ApiError,
-	BROWSER_SESSION,
-	checkKey,
-	loginWithPasscode,
-	logoutSession
-} from './api';
+import { Context } from "runed";
 
-const SESSION_KEY = 'adrive.dashboard.api-key';
+import {
+  ApiError,
+  BROWSER_SESSION,
+  checkKey,
+  loginWithPasscode,
+  logoutSession,
+} from "./api";
+import { signInWithPasskey, passkeyMessage } from "./passkeys";
+
+const SESSION_KEY = "adrive.dashboard.api-key";
 
 const readSavedKey = () => {
-	try {
-		return sessionStorage.getItem(SESSION_KEY) ?? '';
-	} catch {
-		return '';
-	}
+  try {
+    return sessionStorage.getItem(SESSION_KEY) ?? "";
+  } catch {
+    return "";
+  }
 };
 
 const saveKey = (value: string) => {
-	try {
-		if (value) sessionStorage.setItem(SESSION_KEY, value);
-		else sessionStorage.removeItem(SESSION_KEY);
-	} catch {
-		// Storage can be unavailable in privacy-restricted browser contexts.
-	}
+  try {
+    if (value) sessionStorage.setItem(SESSION_KEY, value);
+    else sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    // Storage can be unavailable in privacy-restricted browser contexts.
+  }
 };
 
 export class DashboardSession {
-	token = $state('');
-	ready = $state(false);
-	connecting = $state(false);
-	error = $state('');
+  token = $state("");
+  ready = $state(false);
+  connecting = $state(false);
+  error = $state("");
 
-	constructor(browserSession = false) {
-		if (browserSession) {
-			this.token = BROWSER_SESSION;
-			this.ready = true;
-		}
-	}
+  constructor(browserSession = false) {
+    if (browserSession) {
+      this.token = BROWSER_SESSION;
+      this.ready = true;
+    }
+  }
 
-	async connect(value: string) {
-		this.connecting = true;
-		this.error = '';
+  async connect(value: string) {
+    this.connecting = true;
+    this.error = "";
 
-		try {
-			await loginWithPasscode(value.trim());
-			await this.adoptBrowserSession();
-		} catch (cause) {
-			const message =
-				cause instanceof Error
-					? cause.message
-					: 'Could not verify the passcode';
+    try {
+      await loginWithPasscode(value.trim());
+      await this.adoptBrowserSession();
+    } catch (cause) {
+      const message =
+        cause instanceof Error
+          ? cause.message
+          : "Could not verify the passcode";
 
-			this.error =
-				location.protocol === 'http:' && location.hostname !== 'localhost'
-					? `${message}. This plain-HTTP origin cannot keep the secure session cookie; sign in with an API key instead.`
-					: message;
-		} finally {
-			this.connecting = false;
-		}
-	}
+      this.error =
+        location.protocol === "http:" && location.hostname !== "localhost"
+          ? `${message}. This plain-HTTP origin cannot keep the secure session cookie; sign in with an API key instead.`
+          : message;
+    } finally {
+      this.connecting = false;
+    }
+  }
 
-	private async adoptBrowserSession() {
-		await checkKey(BROWSER_SESSION);
-		saveKey('');
-		this.token = BROWSER_SESSION;
-	}
+  private async adoptBrowserSession() {
+    await checkKey(BROWSER_SESSION);
+    saveKey("");
+    this.token = BROWSER_SESSION;
+  }
 
-	async connectWithPasskey(signal?: AbortSignal) {
-		if (this.connecting) return;
-		this.connecting = true;
-		this.error = '';
+  async connectWithPasskey(signal?: AbortSignal) {
+    if (this.connecting) return;
+    this.connecting = true;
+    this.error = "";
 
-		try {
-			await signInWithPasskey(signal);
-			await this.adoptBrowserSession();
-		} catch (cause) {
-			if (!signal?.aborted) this.error = passkeyMessage(cause);
-		} finally {
-			this.connecting = false;
-		}
-	}
+    try {
+      await signInWithPasskey(signal);
+      await this.adoptBrowserSession();
+    } catch (cause) {
+      if (!signal?.aborted) this.error = passkeyMessage(cause);
+    } finally {
+      this.connecting = false;
+    }
+  }
 
-	async restoreAfterRevocation() {
-		saveKey('');
-		this.token = '';
-		this.ready = false;
-		await this.restore();
-	}
+  async restoreAfterRevocation() {
+    saveKey("");
+    this.token = "";
+    this.ready = false;
+    await this.restore();
+  }
 
-	async connectApiKey(value: string) {
-		const next = value.trim();
-		this.connecting = true;
-		this.error = '';
+  async connectApiKey(value: string) {
+    const next = value.trim();
+    this.connecting = true;
+    this.error = "";
 
-		try {
-			await checkKey(next);
-			saveKey(next);
-			this.token = next;
-		} catch (cause) {
-			this.error =
-				cause instanceof Error ? cause.message : 'Could not verify the API key';
-		} finally {
-			this.connecting = false;
-		}
-	}
+    try {
+      await checkKey(next);
+      saveKey(next);
+      this.token = next;
+    } catch (cause) {
+      this.error =
+        cause instanceof Error ? cause.message : "Could not verify the API key";
+    } finally {
+      this.connecting = false;
+    }
+  }
 
-	async disconnect() {
-		if (this.connecting || !this.token) return false;
-		this.connecting = true;
-		this.error = '';
+  async disconnect() {
+    if (this.connecting || !this.token) return false;
+    this.connecting = true;
+    this.error = "";
 
-		try {
-			if (this.token === BROWSER_SESSION) await logoutSession();
-			saveKey('');
-			this.token = '';
+    try {
+      if (this.token === BROWSER_SESSION) await logoutSession();
+      saveKey("");
+      this.token = "";
 
-			return true;
-		} catch (cause) {
-			this.error =
-				cause instanceof Error ? cause.message : 'Could not sign out';
+      return true;
+    } catch (cause) {
+      this.error =
+        cause instanceof Error ? cause.message : "Could not sign out";
 
-			return false;
-		} finally {
-			this.connecting = false;
-		}
-	}
+      return false;
+    } finally {
+      this.connecting = false;
+    }
+  }
 
-	async restore() {
-		if (this.ready) return;
-		this.error = '';
-		const savedKey = readSavedKey();
+  async restore() {
+    if (this.ready) return;
+    this.error = "";
+    const savedKey = readSavedKey();
 
-		try {
-			if (savedKey) {
-				try {
-					await checkKey(savedKey);
-					this.token = savedKey;
+    try {
+      if (savedKey) {
+        try {
+          await checkKey(savedKey);
+          this.token = savedKey;
 
-					return;
-				} catch (cause) {
-					saveKey('');
+          return;
+        } catch (cause) {
+          saveKey("");
 
-					if (!(cause instanceof ApiError && cause.status === 401)) {
-						this.error =
-							cause instanceof Error
-								? cause.message
-								: 'Could not restore the API key';
-					}
-				}
-			}
+          if (!(cause instanceof ApiError && cause.status === 401)) {
+            this.error =
+              cause instanceof Error
+                ? cause.message
+                : "Could not restore the API key";
+          }
+        }
+      }
 
-			try {
-				await checkKey(BROWSER_SESSION);
-				this.token = BROWSER_SESSION;
-				this.error = '';
-			} catch (cause) {
-				this.token = '';
+      try {
+        await checkKey(BROWSER_SESSION);
+        this.token = BROWSER_SESSION;
+        this.error = "";
+      } catch (cause) {
+        this.token = "";
 
-				if (!(cause instanceof ApiError && cause.status === 401)) {
-					this.error =
-						cause instanceof Error
-							? cause.message
-							: 'Could not restore the session';
-				}
-			}
-		} finally {
-			this.ready = true;
-		}
-	}
+        if (!(cause instanceof ApiError && cause.status === 401)) {
+          this.error =
+            cause instanceof Error
+              ? cause.message
+              : "Could not restore the session";
+        }
+      }
+    } finally {
+      this.ready = true;
+    }
+  }
 }
 
-export const sessionContext = new Context<DashboardSession>('tdrive.session');
+export const sessionContext = new Context<DashboardSession>("tdrive.session");
 
 export const createDashboardSession = (browserSession = false) =>
-	sessionContext.set(new DashboardSession(browserSession));
+  sessionContext.set(new DashboardSession(browserSession));
 
 export const getDashboardSession = () => sessionContext.get();

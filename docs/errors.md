@@ -2,18 +2,9 @@
 
 ## tdrive integration
 
-The principles below apply to typed errors, public messages, and telemetry. Preserve current
-wire compatibility while improving new or changed operations. The existing web error union is
-in [errors.ts](../apps/web/src/lib/server/errors.ts), HTTP translation in
-[edge.ts](../apps/web/src/lib/server/edge.ts), MCP translation in
-[run.ts](../apps/web/src/lib/server/mcp/run.ts), and CLI failures in
-[errors.ts](../packages/cli/src/errors.ts).
+The principles below apply to typed errors, public messages, and telemetry. Preserve current wire compatibility while improving new or changed operations. The existing web error union is in [errors.ts](../apps/web/src/lib/server/errors.ts), HTTP translation in [edge.ts](../apps/web/src/lib/server/edge.ts), MCP translation in [run.ts](../apps/web/src/lib/server/mcp/run.ts), and CLI failures in [errors.ts](../packages/cli/src/errors.ts).
 
-Current web/MCP translations use 401 for Unauthorized, 404 for NotFound, 421 for the wrong
-origin, 502 for StorageError, and the declared status for InvalidRequest. Unexpected defects
-remain 500; route-specific rate limits use 429 and Retry-After. Do not silently change these
-statuses or add a public code/details/requestId/retryable envelope as documentation cleanup.
-The structured envelope below is the design target for a new or explicitly versioned contract.
+Current web/MCP translations use 401 for Unauthorized, 404 for NotFound, 421 for the wrong origin, 502 for StorageError, and the declared status for InvalidRequest. Unexpected defects remain 500; route-specific rate limits use 429 and Retry-After. Do not silently change these statuses or add a public code/details/requestId/retryable envelope as documentation cleanup. The structured envelope below is the design target for a new or explicitly versioned contract.
 
 Errors are part of tdrive's product interface and its observability model. They must help a human or Agent understand what happened, decide what to do next, and correlate a public failure with internal traces without exposing private implementation details.
 

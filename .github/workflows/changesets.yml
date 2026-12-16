@@ -27,12 +27,11 @@ jobs:
         with:
           node-version: 26
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version: 1.4.0
+      - name: Enable corepack pnpm
+        run: corepack enable && corepack prepare pnpm@12.29.0 --activate
 
       - name: Install
-        run: bun install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Check release credentials
         env:
@@ -49,7 +48,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
       - name: Publish app and recover approved CLI tag
-        run: bun run release:prepare
+        run: pnpm run release:prepare
         env:
           HOME: ${{ runner.temp }}/changesets-home
           APP_RELEASE_FROM: ${{ github.event.before }}
@@ -57,10 +56,10 @@ jobs:
       - name: Prepare release PR or tag approved release
         uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d
         with:
-          version: bun run release:cli-version
-          publish: bun run release:cli-tag
-          title: 'chore: release versions'
-          commit: 'chore: release versions'
+          version: pnpm run release:cli-version
+          publish: pnpm run release:cli-tag
+          title: "chore: release versions"
+          commit: "chore: release versions"
           createGithubReleases: false
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}

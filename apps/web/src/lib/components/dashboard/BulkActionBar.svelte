@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { FileMutation, Tag } from '@tdrive/shared';
+	import type { FileMutation, Tag } from '@tdrive/core';
 	import Button from '$lib/components/ui/Button.svelte';
 
 	let {

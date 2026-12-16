@@ -1,1 +1,1 @@
-export { passkeyEnrollmentOptionsResponse as POST } from '$lib/server/auth-browser';
+export { passkeyEnrollmentOptionsResponse as POST } from "$lib/server/auth-browser";

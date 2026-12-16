@@ -1,9 +1,15 @@
 {
-	"name": "@tdrive/site",
-	"version": "0.1.0",
-	"private": true,
-	"type": "module",
-	"scripts": {
-		"deploy": "wrangler deploy"
-	}
+  "name": "@tdrive/site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "test -f public/index.html",
+    "check": "pnpm run typecheck",
+    "deploy": "wrangler deploy",
+    "test": "test -f public/index.html",
+    "typecheck": "test -f public/index.html",
+    "typecheck:fast": "test -f public/index.html",
+    "typecheck:tsc": "test -f public/index.html"
+  }
 }

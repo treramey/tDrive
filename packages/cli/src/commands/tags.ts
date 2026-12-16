@@ -1,123 +1,124 @@
-import { TagListResponseSchema, TagResponseSchema } from '@tdrive/shared';
-import { Console, Effect, Option } from 'effect';
-import { Argument, Command, Flag } from 'effect/unstable/cli';
-import { HttpBody, HttpClient } from 'effect/unstable/http';
-import { tagSet } from './files.ts';
-import { loadConfig } from '../config.ts';
-import { CliFailure } from '../errors.ts';
-import { apiRequest, decodeBody, ensureOk } from '../http.ts';
-import { emit, wantsJson } from '../output.ts';
+import { TagListResponseSchema, TagResponseSchema } from "@tdrive/core";
+import { Console, Effect, Option } from "effect";
+import { Argument, Command, Flag } from "effect/cli";
+import { HttpBody, HttpClient } from "effect/http";
 
-export const tagList = Command.make('list', {}, () =>
-	Effect.gen(function* () {
-		const config = yield* loadConfig;
-		const client = yield* HttpClient.HttpClient;
+import { loadConfig } from "../config.ts";
+import { CliFailure } from "../errors.ts";
+import { apiRequest, decodeBody, ensureOk } from "../http.ts";
+import { emit, wantsJson } from "../output.ts";
+import { tagSet } from "./files.ts";
 
-		const response = yield* client
-			.execute(apiRequest('GET', `${config.endpoint}/api/tags`, config.apiKey))
-			.pipe(Effect.flatMap(ensureOk));
+export const tagList = Command.make("list", {}, () =>
+  Effect.gen(function* () {
+    const config = yield* loadConfig;
+    const client = yield* HttpClient.HttpClient;
 
-		const result = yield* decodeBody(TagListResponseSchema, response);
+    const response = yield* client
+      .execute(apiRequest("GET", `${config.endpoint}/api/tags`, config.apiKey))
+      .pipe(Effect.flatMap(ensureOk));
 
-		if (wantsJson()) {
-			yield* emit(result);
-		} else {
-			for (const tag of result.tags) {
-				yield* Console.log(`${tag.id}\t${tag.name}\t${tag.fileCount}`);
-			}
-		}
-	})
-).pipe(Command.withDescription('List tags'));
+    const result = yield* decodeBody(TagListResponseSchema, response);
+
+    if (wantsJson()) {
+      yield* emit(result);
+    } else {
+      for (const tag of result.tags) {
+        yield* Console.log(`${tag.id}\t${tag.name}\t${tag.fileCount}`);
+      }
+    }
+  })
+).pipe(Command.withDescription("List tags"));
 
 export const tagCreate = Command.make(
-	'create',
-	{
-		name: Argument.string('name'),
-		color: Flag.string('color').pipe(Flag.optional)
-	},
-	({ name, color }) =>
-		Effect.gen(function* () {
-			const config = yield* loadConfig;
-			const client = yield* HttpClient.HttpClient;
+  "create",
+  {
+    name: Argument.String("name"),
+    color: Flag.String("color").pipe(Flag.optional),
+  },
+  ({ name, color }) =>
+    Effect.gen(function* () {
+      const config = yield* loadConfig;
+      const client = yield* HttpClient.HttpClient;
 
-			const response = yield* client
-				.execute(
-					apiRequest('POST', `${config.endpoint}/api/tags`, config.apiKey, {
-						body: HttpBody.jsonUnsafe({
-							name,
-							color: Option.getOrUndefined(color)
-						})
-					})
-				)
-				.pipe(Effect.flatMap(ensureOk));
+      const response = yield* client
+        .execute(
+          apiRequest("POST", `${config.endpoint}/api/tags`, config.apiKey, {
+            body: HttpBody.jsonUnsafe({
+              name,
+              color: Option.getOrUndefined(color),
+            }),
+          })
+        )
+        .pipe(Effect.flatMap(ensureOk));
 
-			const result = yield* decodeBody(TagResponseSchema, response);
-			yield* emit(wantsJson() ? result : result.tag.name);
-		})
-).pipe(Command.withDescription('Create a tag'));
+      const result = yield* decodeBody(TagResponseSchema, response);
+      yield* emit(wantsJson() ? result : result.tag.name);
+    })
+).pipe(Command.withDescription("Create a tag"));
 
 export const tagUpdate = Command.make(
-	'update',
-	{
-		id: Argument.string('id'),
-		name: Flag.string('name').pipe(Flag.optional),
-		color: Flag.string('color').pipe(Flag.optional)
-	},
-	({ id, name, color }) =>
-		Effect.gen(function* () {
-			if (Option.isNone(name) && Option.isNone(color)) {
-				return yield* new CliFailure({
-					message: 'Provide --name or --color'
-				});
-			}
+  "update",
+  {
+    id: Argument.String("id"),
+    name: Flag.String("name").pipe(Flag.optional),
+    color: Flag.String("color").pipe(Flag.optional),
+  },
+  ({ id, name, color }) =>
+    Effect.gen(function* () {
+      if (Option.isNone(name) && Option.isNone(color)) {
+        return yield* new CliFailure({
+          message: "Provide --name or --color",
+        });
+      }
 
-			const config = yield* loadConfig;
-			const client = yield* HttpClient.HttpClient;
+      const config = yield* loadConfig;
+      const client = yield* HttpClient.HttpClient;
 
-			const response = yield* client
-				.execute(
-					apiRequest(
-						'PATCH',
-						`${config.endpoint}/api/tags/${encodeURIComponent(id)}`,
-						config.apiKey,
-						{
-							body: HttpBody.jsonUnsafe({
-								name: Option.getOrUndefined(name),
-								color: Option.getOrUndefined(color)
-							})
-						}
-					)
-				)
-				.pipe(Effect.flatMap(ensureOk));
+      const response = yield* client
+        .execute(
+          apiRequest(
+            "PATCH",
+            `${config.endpoint}/api/tags/${encodeURIComponent(id)}`,
+            config.apiKey,
+            {
+              body: HttpBody.jsonUnsafe({
+                name: Option.getOrUndefined(name),
+                color: Option.getOrUndefined(color),
+              }),
+            }
+          )
+        )
+        .pipe(Effect.flatMap(ensureOk));
 
-			const result = yield* decodeBody(TagResponseSchema, response);
-			yield* emit(wantsJson() ? result : result.tag.name);
-		})
-).pipe(Command.withDescription('Update a tag'));
+      const result = yield* decodeBody(TagResponseSchema, response);
+      yield* emit(wantsJson() ? result : result.tag.name);
+    })
+).pipe(Command.withDescription("Update a tag"));
 
 export const tagDelete = Command.make(
-	'delete',
-	{ id: Argument.string('id') },
-	({ id }) =>
-		Effect.gen(function* () {
-			const config = yield* loadConfig;
-			const client = yield* HttpClient.HttpClient;
-			yield* client
-				.execute(
-					apiRequest(
-						'DELETE',
-						`${config.endpoint}/api/tags/${encodeURIComponent(id)}`,
-						config.apiKey
-					)
-				)
-				.pipe(Effect.flatMap(ensureOk));
-			yield* emit(
-				wantsJson() ? { id, status: 'deleted' } : `Deleted tag ${id}`
-			);
-		})
-).pipe(Command.withDescription('Delete a tag'));
+  "delete",
+  { id: Argument.String("id") },
+  ({ id }) =>
+    Effect.gen(function* () {
+      const config = yield* loadConfig;
+      const client = yield* HttpClient.HttpClient;
+      yield* client
+        .execute(
+          apiRequest(
+            "DELETE",
+            `${config.endpoint}/api/tags/${encodeURIComponent(id)}`,
+            config.apiKey
+          )
+        )
+        .pipe(Effect.flatMap(ensureOk));
+      yield* emit(
+        wantsJson() ? { id, status: "deleted" } : `Deleted tag ${id}`
+      );
+    })
+).pipe(Command.withDescription("Delete a tag"));
 
-export const tag = Command.make('tag').pipe(
-	Command.withDescription('Manage tags'),
-	Command.withSubcommands([tagList, tagCreate, tagUpdate, tagDelete, tagSet])
+export const tag = Command.make("tag").pipe(
+  Command.withDescription("Manage tags"),
+  Command.withSubcommands([tagList, tagCreate, tagUpdate, tagDelete, tagSet])
 );

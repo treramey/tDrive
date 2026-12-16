@@ -71,7 +71,7 @@
 			focusAt(current + 1);
 		} else if (event.key === 'ArrowUp') {
 			event.preventDefault();
-			focusAt(current < 0 ? options.length - 1 : current - 1);
+			focusAt(current === -1 ? options.length - 1 : current - 1);
 		} else if (event.key === 'Home') {
 			event.preventDefault();
 			focusAt(0);

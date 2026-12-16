@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { FileDetailResponse, FileMutation, Tag } from '@tdrive/shared';
+	import type { FileDetailResponse, FileMutation, Tag } from '@tdrive/core';
 	import { page } from '$app/state';
 	import {
 		createTag,
@@ -227,7 +227,7 @@
 				const anchor = document.createElement('a');
 				anchor.href = link.url;
 				anchor.download = current.file.displayName;
-				document.body.appendChild(anchor);
+				document.body.append(anchor);
 				anchor.click();
 				anchor.remove();
 			}

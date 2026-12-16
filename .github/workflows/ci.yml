@@ -36,7 +36,7 @@ jobs:
         run: pnpm env:check
 
       - name: Run Rat Stack gate (check, test, build)
-        run: pnpm turbo run check test build --summarize
+        run: pnpm turbo run check test build --concurrency=2 --summarize
 
       - name: Verify VCS hook-bypass guard
         run: |

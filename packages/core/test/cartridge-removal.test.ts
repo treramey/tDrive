@@ -96,8 +96,8 @@ describe("Two-part cartridge removal gate (L6)", () => {
     },
   ] as const;
 
-  it("preservation and absence typecheck checks pass for every removable cartridge", () => {
-    for (const cartridge of removableCartridges) {
+  for (const cartridge of removableCartridges) {
+    it(`preservation and absence typecheck pass for ${cartridge.pkg}`, () => {
       const preservation = typecheckIsolated(
         `import { ${cartridge.fallbackExport} } from "${cartridge.fallbackSubpath}";\nexport const active = ${cartridge.fallbackExport};\n`,
         cartridge.pkg
@@ -112,8 +112,8 @@ describe("Two-part cartridge removal gate (L6)", () => {
 
       expect(absence.status).not.toBe(0);
       expect(absence.output).toContain("TS2307");
-    }
-  });
+    });
+  }
 
   it.effect(
     "retired capabilities disappear from discovery and fallbacks produce zero provider effects",

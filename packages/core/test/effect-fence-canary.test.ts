@@ -64,57 +64,57 @@ describe("Effect fence planted-bug canary (L7)", () => {
     expect(result.status).toBe(0);
   });
 
-  it("catches floating Effect, try/catch in Effect.gen, nested Effect.runSync, and missing span", () => {
-    const plants = [
-      {
-        diagnostic: "floatingEffect",
-        source: [
-          'import { Effect } from "effect";',
-          'export const bad = Effect.fn("Canary.floating")(function* bad() {',
-          '  Effect.log("dropped");',
-          "  return yield* Effect.succeed(1);",
-          "});",
-        ].join("\n"),
-      },
-      {
-        diagnostic: "tryCatchInEffectGen",
-        source: [
-          'import { Effect } from "effect";',
-          'export const bad = Effect.fn("Canary.tryCatch")(function* bad() {',
-          "  try {",
-          "    return yield* Effect.succeed(1);",
-          "  } catch {",
-          "    return 0;",
-          "  }",
-          "});",
-        ].join("\n"),
-      },
-      {
-        diagnostic: "runEffectInsideEffect",
-        source: [
-          'import { Effect } from "effect";',
-          'export const bad = Effect.fn("Canary.nestedRun")(function* bad() {',
-          "  return Effect.runSync(Effect.succeed(1));",
-          "});",
-        ].join("\n"),
-      },
-      {
-        diagnostic: "effectFnOpportunity",
-        source: [
-          'import { Effect } from "effect";',
-          "export const bad = (n: number) =>",
-          "  Effect.gen(function* missingSpan() {",
-          "    return yield* Effect.succeed(n + 1);",
-          "  });",
-        ].join("\n"),
-      },
-    ] as const;
+  const plants = [
+    {
+      diagnostic: "floatingEffect",
+      source: [
+        'import { Effect } from "effect";',
+        'export const bad = Effect.fn("Canary.floating")(function* bad() {',
+        '  Effect.log("dropped");',
+        "  return yield* Effect.succeed(1);",
+        "});",
+      ].join("\n"),
+    },
+    {
+      diagnostic: "tryCatchInEffectGen",
+      source: [
+        'import { Effect } from "effect";',
+        'export const bad = Effect.fn("Canary.tryCatch")(function* bad() {',
+        "  try {",
+        "    return yield* Effect.succeed(1);",
+        "  } catch {",
+        "    return 0;",
+        "  }",
+        "});",
+      ].join("\n"),
+    },
+    {
+      diagnostic: "runEffectInsideEffect",
+      source: [
+        'import { Effect } from "effect";',
+        'export const bad = Effect.fn("Canary.nestedRun")(function* bad() {',
+        "  return Effect.runSync(Effect.succeed(1));",
+        "});",
+      ].join("\n"),
+    },
+    {
+      diagnostic: "effectFnOpportunity",
+      source: [
+        'import { Effect } from "effect";',
+        "export const bad = (n: number) =>",
+        "  Effect.gen(function* missingSpan() {",
+        "    return yield* Effect.succeed(n + 1);",
+        "  });",
+      ].join("\n"),
+    },
+  ] as const;
 
-    for (const plant of plants) {
+  for (const plant of plants) {
+    it(`catches planted ${plant.diagnostic} diagnostic`, () => {
       const result = runCanary(plant.source);
 
       expect(result.status).toBe(1);
       expect(result.output).toContain(plant.diagnostic);
-    }
-  });
+    });
+  }
 });

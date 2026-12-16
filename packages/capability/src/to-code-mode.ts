@@ -1,5 +1,5 @@
-// @effect-diagnostics anyUnknownInErrorContext:off unsafeEffectTypeAssertion:off missingEffectContext:off asyncFunction:off -- Heterogeneous code-mode projection runs user async JS with a Promise-based tools bridge.
-import { Cause, Effect, Exit, Schema } from "effect";
+// @effect-diagnostics anyUnknownInErrorContext:off unsafeEffectTypeAssertion:off missingEffectContext:off -- Heterogeneous code-mode projection erases capability schemas inside the Worker-safe interpreter.
+import { Cause, Effect, Exit, Option, Predicate, Schema } from "effect";
 
 import { CurrentSurface } from "./authorize.js";
 import { failureSchemaOf } from "./contract.js";
@@ -43,6 +43,194 @@ const FORBIDDEN_PATTERN =
 const MAX_LOGS = 50;
 const MAX_CALLS = 20;
 
+const splitTopLevel = (source: string, delimiter: string): string[] => {
+  const parts: string[] = [];
+  let current = "";
+  let depth = 0;
+  let quote: '"' | "'" | null = null;
+
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source.charAt(i);
+
+    if (quote !== null) {
+      current += ch;
+
+      if (ch === "\\" && i + 1 < source.length) {
+        i += 1;
+        current += source.charAt(i);
+      } else if (ch === quote) {
+        quote = null;
+      }
+
+      continue;
+    }
+
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      current += ch;
+    } else if (ch === "(" || ch === "{" || ch === "[") {
+      depth += 1;
+      current += ch;
+    } else if (ch === ")" || ch === "}" || ch === "]") {
+      depth -= 1;
+      current += ch;
+    } else if (ch === delimiter && depth === 0) {
+      parts.push(current);
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+
+  if (current.trim() !== "") {
+    parts.push(current);
+  }
+
+  return parts;
+};
+
+const findTopLevelOperator = (source: string, op: string): number => {
+  let depth = 0;
+  let quote: '"' | "'" | null = null;
+
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source.charAt(i);
+
+    if (quote !== null) {
+      if (ch === "\\" && i + 1 < source.length) {
+        i += 1;
+      } else if (ch === quote) {
+        quote = null;
+      }
+
+      continue;
+    }
+
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === "(" || ch === "{" || ch === "[") {
+      depth += 1;
+    } else if (ch === ")" || ch === "}" || ch === "]") {
+      depth -= 1;
+    } else if (depth === 0 && ch === op) {
+      return i;
+    }
+  }
+
+  return -1;
+};
+
+const parseStringLiteral = (raw: string): string | undefined => {
+  let quote: '"' | "'" | null = null;
+
+  if (raw.startsWith('"')) {
+    quote = '"';
+  } else if (raw.startsWith("'")) {
+    quote = "'";
+  }
+
+  if (quote === null || raw.length < 2 || !raw.endsWith(quote)) {
+    return undefined;
+  }
+
+  const inner = raw.slice(1, -1);
+
+  if (quote === '"') {
+    const decoded = Schema.decodeOption(Schema.fromJsonString(Schema.String))(
+      raw
+    );
+
+    return Option.getOrUndefined(decoded);
+  }
+
+  return inner
+    .replaceAll("\\'", "'")
+    .replaceAll("\\n", "\n")
+    .replaceAll("\\\\", "\\");
+};
+
+const parsePrimitiveLiteral = (expr: string): Schema.Json | undefined => {
+  if (expr === "" || expr === "null" || expr === "undefined") {
+    return null;
+  }
+
+  if (expr === "true") {
+    return true;
+  }
+
+  if (expr === "false") {
+    return false;
+  }
+
+  const str = parseStringLiteral(expr);
+
+  if (str !== undefined) {
+    return str;
+  }
+
+  if (/^-?\d+(?:\.\d+)?$/u.test(expr)) {
+    return Number(expr);
+  }
+
+  return undefined;
+};
+
+const jsonAtomToString = (value: Schema.Json): string =>
+  Predicate.isString(value) ? value : JSON.stringify(value);
+
+const isJsonObject = (
+  value: Schema.Json
+): value is Readonly<Record<string, Schema.Json>> =>
+  Predicate.isObject(value) && !Array.isArray(value);
+
+const readPath = (
+  env: ReadonlyMap<string, Schema.Json>,
+  expr: string
+): Schema.Json | undefined => {
+  const match =
+    /^(?<root>[A-Za-z_$][A-Za-z0-9_$]*)(?<rest>(?:\.[A-Za-z_$][A-Za-z0-9_$]*|\[\d+\])*)$/u.exec(
+      expr
+    );
+
+  if (match === null) {
+    return undefined;
+  }
+
+  const root = match.groups?.root ?? "";
+
+  if (!env.has(root)) {
+    return undefined;
+  }
+
+  let current: Schema.Json | undefined = env.get(root);
+
+  const rest = match.groups?.rest ?? "";
+
+  const segments = rest.matchAll(
+    /\.(?<prop>[A-Za-z_$][A-Za-z0-9_$]*)|\[(?<idx>\d+)\]/gu
+  );
+
+  for (const seg of segments) {
+    if (current === null || current === undefined) {
+      return null;
+    }
+
+    const prop = seg.groups?.prop;
+    const idx = seg.groups?.idx;
+
+    if (idx !== undefined && Array.isArray(current)) {
+      const list: readonly Schema.Json[] = current;
+      current = list[Number(idx)] ?? null;
+    } else if (prop !== undefined && isJsonObject(current)) {
+      current = current[prop] ?? null;
+    } else {
+      return null;
+    }
+  }
+
+  return current ?? null;
+};
+
 export const toCodeMode = <const Caps extends readonly AnyCapability[]>(
   capabilities: Caps
 ) => {
@@ -77,20 +265,24 @@ export const toCodeMode = <const Caps extends readonly AnyCapability[]>(
     const toolCalls: string[] = [];
     let truncated = false;
 
-    if (FORBIDDEN_PATTERN.test(input.code)) {
-      return yield* new ExecuteError({
-        detail:
-          "Code mode forbids imports, fetch, eval, process, and global access",
-        kind: "forbidden",
+    const fail = (
+      kind: "syntax" | "runtime" | "forbidden" | "tool",
+      detail: string
+    ) =>
+      new ExecuteError({
+        detail,
+        kind,
         logs,
         toolCalls,
         truncated,
       });
-    }
 
-    const context = yield* Effect.context<RequirementsOf<Caps>>();
-    const runExitWith = Effect.runPromiseExitWith(context);
-    const runWith = Effect.runPromiseWith(context);
+    if (FORBIDDEN_PATTERN.test(input.code)) {
+      return yield* fail(
+        "forbidden",
+        "Code mode forbids imports, fetch, eval, process, and global access"
+      );
+    }
 
     const pushLog = (line: string) => {
       if (logs.length >= MAX_LOGS) {
@@ -102,182 +294,270 @@ export const toCodeMode = <const Caps extends readonly AnyCapability[]>(
       logs.push(line);
     };
 
-    const invokeTool = async (
+    const env = new Map<string, Schema.Json>();
+
+    const callTool = Effect.fnUntraced(function* callTool(
       name: string,
-      // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Code mode user script passes untrusted JSON arguments.
-      rawArgs: unknown
-      // oxlint-disable-next-line anti-slop/no-unknown-returns -- User code-mode scripts receive dynamically typed JSON outputs from heterogeneous tools.
-    ): Promise<unknown> => {
+      rawArgs: Schema.Json
+    ): Effect.fn.Return<Schema.Json, ExecuteError, RequirementsOf<Caps>> {
       if (toolCalls.length >= MAX_CALLS) {
         truncated = true;
-        throw new Error(`Exceeded maximum tool call budget (${MAX_CALLS})`);
+
+        return yield* fail(
+          "runtime",
+          `Exceeded maximum tool call budget (${MAX_CALLS})`
+        );
+      }
+
+      if (name === "$codemode.search") {
+        const query =
+          Predicate.isObject(rawArgs) &&
+          !Array.isArray(rawArgs) &&
+          Predicate.isString(rawArgs.query)
+            ? rawArgs.query.trim().toLowerCase()
+            : "";
+
+        const matches = catalog.filter(
+          (entry) =>
+            query === "" ||
+            entry.name.toLowerCase().includes(query) ||
+            entry.description.toLowerCase().includes(query)
+        );
+
+        return yield* Schema.decodeUnknownEffect(Schema.Json)({
+          matches,
+          total: catalog.length,
+        }).pipe(
+          Effect.mapError(() => fail("runtime", "Catalog encoding failed"))
+        );
       }
 
       const capability = byName.get(name);
 
       if (capability === undefined) {
-        throw new Error(`Tool not reachable in code-mode: ${name}`);
+        return yield* fail("tool", `Tool not reachable in code-mode: ${name}`);
       }
 
       toolCalls.push(name);
 
-      const exit = await runExitWith(
-        Effect.gen(function* callFromCodeMode() {
-          const decoded = yield* Schema.decodeUnknownEffect(
-            capability.contract.input
-          )(rawArgs ?? {});
+      const decodedExit = yield* Effect.exit(
+        Schema.decodeUnknownEffect(capability.contract.input)(rawArgs ?? {})
+      );
 
-          // SAFETY: decoded passed Schema.decodeUnknownEffect(capability.contract.input).
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Heterogeneous code-mode bridge restores handler input after decoding.
-          const run = capability.handler as (
-            // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Heterogeneous bridge passes decoded input.
-            args: unknown
-          ) => Effect.Effect<unknown, unknown, RequirementsOf<Caps>>;
+      if (Exit.isFailure(decodedExit)) {
+        return yield* fail(
+          "tool",
+          `Invalid arguments for ${name}: ${String(Cause.squash(decodedExit.cause))}`
+        );
+      }
 
-          return yield* run(decoded).pipe(
-            Effect.provideService(CurrentSurface, "code-mode")
-          );
-        })
+      // SAFETY: decodedExit.value passed Schema.decodeUnknownEffect(capability.contract.input).
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Heterogeneous code-mode bridge restores handler input after decoding.
+      const run = capability.handler as (
+        // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Heterogeneous bridge passes decoded input.
+        args: unknown
+      ) => Effect.Effect<unknown, unknown, RequirementsOf<Caps>>;
+
+      const exit = yield* Effect.exit(
+        run(decodedExit.value).pipe(
+          Effect.provideService(CurrentSurface, "code-mode")
+        )
       );
 
       if (Exit.isSuccess(exit)) {
-        return exit.value;
+        const encoded = yield* Schema.encodeUnknownEffect(
+          capability.contract.output
+        )(exit.value).pipe(Effect.orElseSucceed(() => exit.value));
+
+        return yield* Schema.decodeUnknownEffect(Schema.Json)(encoded).pipe(
+          Effect.mapError(() => fail("runtime", "Tool output is not JSON"))
+        );
       }
 
       const failure = Cause.squash(exit.cause);
 
-      const wire = await runWith(
-        Schema.encodeUnknownEffect(
-          wireFailureSchema(failureSchemaOf(capability.contract))
-        )(failure).pipe(
-          Effect.orElseSucceed(() => ({
-            message:
-              failure instanceof Error ? failure.message : String(failure),
-          }))
-        )
+      const wire = yield* Schema.encodeUnknownEffect(
+        wireFailureSchema(failureSchemaOf(capability.contract))
+      )(failure).pipe(
+        Effect.orElseSucceed(() => ({
+          message: failure instanceof Error ? failure.message : String(failure),
+        }))
       );
 
-      throw new Error(JSON.stringify(wire));
-    };
-
-    type SandboxToolEntry =
-      | {
-          readonly search: (args: { readonly query: string }) => Promise<{
-            readonly matches: typeof catalog;
-            readonly total: number;
-          }>;
-        }
-      // oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- Heterogeneous code-mode tool bridge accepts and returns JSON values.
-      | ((args: unknown) => Promise<unknown>);
-
-    const toolEntries: readonly (readonly [string, SandboxToolEntry])[] = [
-      [
-        "$codemode",
-        Object.freeze({
-          search: ({ query }: { readonly query: string }) => {
-            const needle = query.trim().toLowerCase();
-
-            const matches = catalog.filter(
-              (entry) =>
-                needle === "" ||
-                entry.name.toLowerCase().includes(needle) ||
-                entry.description.toLowerCase().includes(needle)
-            );
-
-            return Promise.resolve({ matches, total: catalog.length });
-          },
-        }),
-      ],
-      ...allowedCapabilities.map((capability) => {
-        const capabilityName = capability.contract.name;
-
-        return [
-          capabilityName,
-          (
-            // oxlint-disable-next-line anti-slop/no-unknown-parameters -- User code passes untrusted JSON arguments.
-            args: unknown
-          ) => invokeTool(capabilityName, args),
-        ] as const;
-      }),
-    ];
-
-    const toolsProxy = Object.fromEntries(toolEntries);
-
-    const sandboxConsole = Object.freeze({
-      log: (...items: readonly unknown[]) => {
-        pushLog(
-          items
-            .map((item) =>
-              // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Console log formatter handles arbitrary user-logged values.
-              typeof item === "string" ? item : JSON.stringify(item)
-            )
-            .join(" ")
-        );
-      },
+      return yield* fail("tool", JSON.stringify(wire));
     });
 
-    type CompiledSandboxFn = (
-      tools: Readonly<Record<string, SandboxToolEntry>>,
-      console: typeof sandboxConsole
-      // oxlint-disable-next-line anti-slop/no-unknown-returns -- User code-mode function returns arbitrary value validated by Schema.Json.
-    ) => Promise<unknown>;
+    const evalExpr = Effect.fnUntraced(function* evalExpr(
+      rawExpr: string
+    ): Effect.fn.Return<Schema.Json, ExecuteError, RequirementsOf<Caps>> {
+      const expr = rawExpr.trim();
 
-    // oxlint-disable-next-line typescript/no-unsafe-assignment -- Object.getPrototypeOf returns any in lib.es5.d.ts.
-    const asyncProto: { readonly constructor: unknown } = Object.getPrototypeOf(
-      async () => {
-        await Promise.resolve();
+      const literal = parsePrimitiveLiteral(expr);
+
+      if (literal !== undefined) {
+        return literal;
       }
-    );
 
-    // SAFETY: AsyncFunction constructor is obtained from an async function prototype and produces an async function with (tools, console) parameters.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- ECMAScript does not expose AsyncFunction on globalThis.
-    const AsyncFunction = asyncProto.constructor as new (
-      ...args: readonly string[]
-    ) => CompiledSandboxFn;
+      const plusIdx = findTopLevelOperator(expr, "+");
 
-    const compiled = yield* Effect.try({
-      catch: (cause) =>
-        new ExecuteError({
-          detail: cause instanceof Error ? cause.message : String(cause),
-          kind: "syntax",
-          logs,
-          toolCalls,
-          truncated,
-        }),
-      try: () =>
-        new AsyncFunction("tools", "console", `"use strict";\n${input.code}`),
+      if (plusIdx > 0) {
+        const left = yield* evalExpr(expr.slice(0, plusIdx));
+        const right = yield* evalExpr(expr.slice(plusIdx + 1));
+
+        return Predicate.isNumber(left) && Predicate.isNumber(right)
+          ? left + right
+          : `${jsonAtomToString(left)}${jsonAtomToString(right)}`;
+      }
+
+      const toolCallMatch =
+        /^(?:await\s+)?tools\.(?<target>\$codemode\.search|[A-Za-z_][A-Za-z0-9_]*)\s*\((?<args>[\s\S]*)\)$/u.exec(
+          expr
+        );
+
+      if (toolCallMatch !== null) {
+        const target = toolCallMatch.groups?.target ?? "";
+        const argsText = (toolCallMatch.groups?.args ?? "").trim();
+        const argValue = argsText === "" ? {} : yield* evalExpr(argsText);
+
+        return yield* callTool(target, argValue);
+      }
+
+      if (expr.startsWith("[") && expr.endsWith("]")) {
+        return yield* evalArray(expr.slice(1, -1).trim());
+      }
+
+      if (expr.startsWith("{") && expr.endsWith("}")) {
+        return yield* evalObject(expr.slice(1, -1).trim());
+      }
+
+      const bound = readPath(env, expr);
+
+      if (bound !== undefined) {
+        return bound;
+      }
+
+      return yield* fail(
+        "syntax",
+        `Unsupported expression in code-mode: ${expr}`
+      );
     });
 
-    const rawResult = yield* Effect.tryPromise({
-      catch: (cause) =>
-        new ExecuteError({
-          detail: cause instanceof Error ? cause.message : String(cause),
-          kind: "runtime",
-          logs,
-          toolCalls,
-          truncated,
-        }),
-      try: () => compiled(Object.freeze(toolsProxy), sandboxConsole),
+    const evalArray = Effect.fnUntraced(function* evalArray(
+      inner: string
+    ): Effect.fn.Return<Schema.Json, ExecuteError, RequirementsOf<Caps>> {
+      if (inner === "") {
+        return [];
+      }
+
+      const items: Schema.Json[] = [];
+
+      for (const part of splitTopLevel(inner, ",")) {
+        items.push(yield* evalExpr(part));
+      }
+
+      return items;
     });
 
-    const jsonResult = yield* Schema.decodeUnknownEffect(Schema.Json)(
-      rawResult === undefined ? null : rawResult
-    ).pipe(
-      Effect.mapError(
-        () =>
-          new ExecuteError({
-            detail: "Code mode return value must be JSON-serializable",
-            kind: "runtime",
-            logs,
-            toolCalls,
-            truncated,
-          })
-      )
-    );
+    const evalObject = Effect.fnUntraced(function* evalObject(
+      inner: string
+    ): Effect.fn.Return<Schema.Json, ExecuteError, RequirementsOf<Caps>> {
+      if (inner === "") {
+        return {};
+      }
+
+      const entries: [string, Schema.Json][] = [];
+
+      for (const pair of splitTopLevel(inner, ",")) {
+        const trimmed = pair.trim();
+
+        if (trimmed === "") {
+          continue;
+        }
+
+        const colonIdx = findTopLevelOperator(trimmed, ":");
+
+        if (colonIdx === -1) {
+          const shorthand = readPath(env, trimmed);
+
+          if (shorthand === undefined) {
+            return yield* fail(
+              "syntax",
+              `Invalid object entry in code-mode: ${trimmed}`
+            );
+          }
+
+          entries.push([trimmed, shorthand]);
+          continue;
+        }
+
+        const rawKey = trimmed.slice(0, colonIdx).trim();
+        const key = parseStringLiteral(rawKey) ?? rawKey;
+        const val = yield* evalExpr(trimmed.slice(colonIdx + 1));
+        entries.push([key, val]);
+      }
+
+      return Object.fromEntries(entries);
+    });
+
+    const statements = splitTopLevel(
+      input.code.replaceAll("\r\n", "\n"),
+      ";"
+    ).flatMap((part) => {
+      const trimmed = part.trim();
+
+      return trimmed === "" ? [] : [trimmed];
+    });
+
+    for (const stmt of statements) {
+      const declMatch =
+        /^(?:const|let)\s+(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?<rhs>[\s\S]+)$/u.exec(
+          stmt
+        );
+
+      if (declMatch !== null) {
+        const name = declMatch.groups?.name ?? "";
+        const rhs = declMatch.groups?.rhs ?? "";
+        const value = yield* evalExpr(rhs);
+        env.set(name, value);
+        continue;
+      }
+
+      const logMatch = /^console\.log\s*\((?<args>[\s\S]*)\)$/u.exec(stmt);
+
+      if (logMatch !== null) {
+        const argsText = (logMatch.groups?.args ?? "").trim();
+        const rendered: string[] = [];
+
+        if (argsText !== "") {
+          for (const part of splitTopLevel(argsText, ",")) {
+            const val = yield* evalExpr(part);
+            rendered.push(Predicate.isString(val) ? val : JSON.stringify(val));
+          }
+        }
+
+        pushLog(rendered.join(" "));
+        continue;
+      }
+
+      const retMatch = /^return\s+(?<expr>[\s\S]+)$/u.exec(stmt);
+
+      if (retMatch !== null) {
+        const result = yield* evalExpr(retMatch.groups?.expr ?? "");
+
+        return {
+          logs,
+          result,
+          toolCalls,
+          truncated,
+        };
+      }
+
+      yield* evalExpr(stmt);
+    }
 
     return {
       logs,
-      result: jsonResult,
+      result: null,
       toolCalls,
       truncated,
     };

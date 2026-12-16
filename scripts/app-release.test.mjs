@@ -1107,16 +1107,22 @@ test("tracked release, download and install guidance has no old upstream URLs", 
     .filter(Boolean);
 
   const oldSlug = ["davis7dotsh", "aDrive"].join("/");
+  const allowedCreditUrl = new RegExp(
+    `https://github\\.com/${oldSlug}(?![/\\w-])`,
+    "g"
+  );
 
   for (const path of paths) {
     try {
       if (!statSync(join(project, path)).isFile()) continue;
 
-      assert.equal(
-        readFileSync(join(project, path), "utf8").includes(oldSlug),
-        false,
-        path
-      );
+      const content = readFileSync(join(project, path), "utf8");
+      const checked =
+        path === "README.md"
+          ? content.replaceAll(allowedCreditUrl, "")
+          : content;
+
+      assert.equal(checked.includes(oldSlug), false, path);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }

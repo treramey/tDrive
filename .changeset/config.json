@@ -2,12 +2,23 @@
   "$schema": "https://unpkg.com/@changesets/config@3.1.2/schema.json",
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [["@tdrive/cli", "@tdrive/core"]],
+  "fixed": [["@tdrive/cli", "@tdrive/core", "@tdrive/capability"]],
   "linked": [],
   "access": "restricted",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["@tdrive/web", "@tdrive/site"],
+  "ignore": [
+    "@tdrive/web",
+    "@tdrive/site",
+    "@tdrive/infra",
+    "@tdrive/auth",
+    "@tdrive/blobs",
+    "@tdrive/database",
+    "@tdrive/feedback",
+    "@tdrive/semantic",
+    "@tdrive/sites",
+    "@tdrive/thumbnails"
+  ],
   "privatePackages": {
     "version": true,
     "tag": false

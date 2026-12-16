@@ -45,7 +45,7 @@ jobs:
       - name: Full gate
         run: |
           pnpm env:check
-          pnpm turbo run check test build --summarize
+          pnpm turbo run check test build --concurrency=2 --summarize
 
       - name: Derive version from tag
         id: version

@@ -19,24 +19,46 @@ const lanes = {
     inputs: [
       "apps/web/",
       "apps/site/",
+      "packages/auth/",
+      "packages/blobs/",
+      "packages/capability/",
       "packages/core/",
+      "packages/database/",
+      "packages/feedback/",
+      "packages/semantic/",
+      "packages/sites/",
+      "packages/thumbnails/",
       "scripts/release.sh",
       ".github/workflows/app-release.yml",
       "scripts/check-wrangler-drift.mjs",
     ],
   },
   cli: {
-    packages: ["packages/cli", "packages/core"],
+    packages: ["packages/cli", "packages/core", "packages/capability"],
     versionPath: "packages/cli/package.json",
     prefix: "cli-v",
     inputs: [
       "packages/cli/",
       "packages/core/",
+      "packages/capability/",
       "scripts/install-cli.sh",
       ".github/workflows/cli-release.yml",
     ],
   },
 };
+
+const ignoredPackages = [
+  "apps/web",
+  "apps/site",
+  "apps/infra",
+  "packages/auth",
+  "packages/blobs",
+  "packages/database",
+  "packages/feedback",
+  "packages/semantic",
+  "packages/sites",
+  "packages/thumbnails",
+];
 
 const packagePaths = Object.values(lanes).flatMap((lane) => lane.packages);
 const packageName = (path) => `@tdrive/${path.split("/").at(-1)}`;
@@ -157,10 +179,20 @@ function snapshot(ref) {
 
 function validateConfig() {
   const config = JSON.parse(readFileSync(".changeset/config.json", "utf8"));
+  const knownPackages = new Set([
+    ...lanes.cli.packages.map(packageName),
+    ...ignoredPackages.map(packageName),
+  ]);
+  const workspaceManifests = globSync("{apps,packages}/*/package.json");
+  const unknownWorkspace = workspaceManifests.some((manifest) => {
+    const pkg = JSON.parse(readFileSync(manifest, "utf8"));
+    return !knownPackages.has(pkg.name);
+  });
 
   if (
+    unknownWorkspace ||
     !isDeepStrictEqual(config.fixed, [lanes.cli.packages.map(packageName)]) ||
-    !isDeepStrictEqual(config.ignore, lanes.app.packages.map(packageName)) ||
+    !isDeepStrictEqual(config.ignore, ignoredPackages.map(packageName)) ||
     config.commit !== false ||
     config.baseBranch !== "main" ||
     config.privatePackages?.version !== true ||

@@ -27,7 +27,23 @@ const pnpmStoreArgs = [
   pnpmStoreDir,
   "--config.package-import-method=copy",
 ];
-const packages = ["apps/web", "apps/site", "packages/cli", "packages/core"];
+const packages = [
+  "apps/web",
+  "apps/site",
+  "packages/cli",
+  "packages/core",
+  "packages/capability",
+];
+const internalPackages = [
+  "apps/infra",
+  "packages/auth",
+  "packages/blobs",
+  "packages/database",
+  "packages/feedback",
+  "packages/semantic",
+  "packages/sites",
+  "packages/thumbnails",
+];
 const realGit = spawnSync("which", ["git"], { encoding: "utf8" }).stdout.trim();
 
 const lanePackages = (lane) =>
@@ -118,7 +134,7 @@ function fixture(t, { pending = false } = {}) {
   });
 
   write("pnpm-workspace.yaml", 'packages:\n  - "apps/*"\n  - "packages/*"\n');
-  for (const path of packages) {
+  for (const path of [...packages, ...internalPackages]) {
     const pkg = {
       name: `@tdrive/${path.split("/").at(-1)}`,
       version: "0.1.0",
@@ -126,6 +142,15 @@ function fixture(t, { pending = false } = {}) {
     };
 
     if (path === "apps/web" || path === "packages/cli")
+      pkg.dependencies = {
+        "@tdrive/capability": "workspace:*",
+        "@tdrive/core": "workspace:*",
+      };
+    else if (path === "packages/core")
+      pkg.dependencies = { "@tdrive/capability": "workspace:*" };
+    else if (path === "apps/infra")
+      pkg.dependencies = { "@tdrive/auth": "workspace:*" };
+    else if (internalPackages.includes(path))
       pkg.dependencies = { "@tdrive/core": "workspace:*" };
     json(`${path}/package.json`, pkg);
   }
@@ -507,6 +532,25 @@ test("deployment inputs release apps while root tooling and lock resolutions req
     assertVersions(f, "0.1.1", "0.1.0");
     assert.notEqual(f.remoteTag(), "");
   }
+});
+
+test("cartridge packages release apps while capability changes affect both lanes", (t) => {
+  const appOnly = fixture(t);
+  appOnly.write("packages/auth/src/index.ts", "export const v = 1;\n");
+  appOnly.commit("Update auth cartridge");
+  appOnly.push();
+  ok(appOnly.prepare());
+  assertVersions(appOnly, "0.1.1", "0.1.0");
+  assert.notEqual(appOnly.remoteTag("v0.1.1"), "");
+
+  const both = fixture(t);
+  both.write("packages/capability/src/index.ts", "export const v = 1;\n");
+  both.commit("Update capability kernel without CLI note");
+  both.push();
+  const refused = both.prepare();
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.output, /CLI lane refused/);
+  assertVersions(both, "0.1.1", "0.1.0");
 });
 
 test("bookkeeping, docs, and version-only lock metadata do not create release loops", (t) => {

@@ -46,6 +46,13 @@ jobs:
           printf 'machine github.com\nlogin x-access-token\npassword %s\n' "$GITHUB_TOKEN" > "$RUNNER_TEMP/changesets-home/.netrc"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Preserve pnpm/corepack caches when later steps override HOME for .netrc isolation.
+          {
+            echo "XDG_CACHE_HOME=${XDG_CACHE_HOME:-$HOME/.cache}"
+            echo "XDG_DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}"
+            echo "COREPACK_HOME=${COREPACK_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/node/corepack}"
+            echo "TURBO_CONCURRENCY=2"
+          } >> "$GITHUB_ENV"
 
       - name: Publish app and recover approved CLI tag
         run: pnpm run release:prepare

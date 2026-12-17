@@ -1,13 +1,6 @@
 name: App release
 
 on:
-  push:
-    tags: ["v*"]
-  workflow_call:
-    inputs:
-      tag:
-        required: true
-        type: string
   workflow_dispatch:
     inputs:
       tag:

@@ -20,6 +20,7 @@
     "infra:deploy": "pnpm --filter @tdrive/infra deploy",
     "infra:destroy": "pnpm --filter @tdrive/infra destroy",
     "infra:dev": "pnpm --filter @tdrive/infra dev",
+    "infra:logs": "pnpm --filter @tdrive/infra logs",
     "infra:plan": "pnpm --filter @tdrive/infra plan",
     "key:create:local": "node scripts/create-local-key.mjs",
     "lint": "pnpm --filter @tdrive/web exec svelte-kit sync && ultracite check && oxfmt --check .",

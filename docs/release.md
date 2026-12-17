@@ -32,17 +32,16 @@ Semantic search notes for the first deploy:
 ## Configure release automation
 
 1. Enable GitHub Actions for the repository.
-2. In **Settings → Actions → General → Workflow permissions**, enable **Allow GitHub Actions to create and approve pull requests**. No GitHub PAT is required: **Changesets** uses the built-in `GITHUB_TOKEN` and invokes **App release** and **CLI release** directly via `workflow_call` whenever a new `v*` or `cli-v*` tag is pushed.
-3. Create the GitHub environment `production`. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as environment secrets. Give the Cloudflare token access to the existing Workers and their production resources, including D1 migrations.
-4. Add environment approval rules if your deployment policy requires them.
+2. In **Settings → Actions → General → Workflow permissions**, enable **Allow GitHub Actions to create and approve pull requests**. No GitHub PAT is required: **Changesets** uses the built-in `GITHUB_TOKEN` to cut `v*` tags, open reviewed CLI release PRs, and invoke **CLI release** directly via `workflow_call` when a new `cli-v*` tag is pushed.
+3. Production Cloudflare deployments follow the Rat Stack model: authenticate an Alchemy profile locally (`pnpm alchemy profile edit`), review `pnpm infra:plan -- --stage prod`, and apply with `pnpm infra:deploy -- --stage prod`. No Cloudflare deploy secrets are required in GitHub Actions.
 
-The Changesets workflow serializes main pushes under `changesets-main`. Before release preparation, it sets the bot author and writes `.netrc` with `GITHUB_TOKEN` inside a temporary home directory. The pinned Changesets action uses the same token and home. The workflow removes that directory even on failure. Checkout never persists credentials. Cloudflare credentials exist only in the production deploy step.
+The Changesets workflow serializes main pushes under `changesets-main`. Before release preparation, it sets the bot author and writes `.netrc` with `GITHUB_TOKEN` inside a temporary home directory. The pinned Changesets action uses the same token and home. The workflow removes that directory even on failure. Checkout never persists credentials.
 
 ## Release the app
 
 1. Merge app work into `main`. App authors do not add a Changeset.
 2. Let **Changesets** generate a patch release. It updates the root, web, and site versions and both app changelogs, then pushes a normal main commit and an immutable `vMAJOR.MINOR.PATCH` tag. There is no app release PR.
-3. Let **App release** verify that tag and run `bun release`.
+3. Pull `main`, review `pnpm infra:plan -- --stage prod`, and deploy with `pnpm infra:deploy -- --stage prod` (or `pnpm release` for Wrangler-based recovery).
 4. Run `verify-deployment` against `drive.trevors.link` and `files.trevors.link`. Call the release complete only after its report passes.
 
 Web and site source, shared source, and app deployment inputs trigger this lane. Notes contain the subjects and short SHAs of the relevant first-parent commits. The generated commit starts a second Changesets run that recognizes release bookkeeping and creates no additional app version. Its tag starts the deployment workflow. App preparation changes only web and site workspace versions in `bun.lock`. It preserves every dependency resolution, CLI version, and pending CLI note. Automation creates no app GitHub Release.

@@ -7,11 +7,13 @@ import { declareVectorizeIndex } from "@tdrive/semantic/infra";
 import { declareSitesResources } from "@tdrive/sites/infra";
 import { declareThumbnailBindings } from "@tdrive/thumbnails/infra";
 import * as Alchemy from "alchemy";
+import { adopt } from "alchemy/AdoptPolicy";
 import { retain } from "alchemy/RemovalPolicy";
 import { Stage } from "alchemy/Stage";
-import { localState } from "alchemy/State";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
+
+import { tdriveState } from "./src/state-store.js";
 
 export interface TdriveBoundResources {
   readonly authGuardKvId: Alchemy.Output<string>;
@@ -31,18 +33,23 @@ export const TdriveStack = Alchemy.Stack(
   "Tdrive",
   {
     providers: Cloudflare.providers(),
-    state: localState(),
+    state: tdriveState(),
   },
   Effect.gen(function* declareTdriveStack() {
     const stage = yield* Stage;
+    const isProd = stage === "prod";
     const dev = yield* Alchemy.ALCHEMY_DEV;
 
     const dashboardOrigin = yield* Config.String("DASHBOARD_ORIGIN").pipe(
-      Config.withDefault("http://localhost:5173")
+      Config.withDefault(
+        isProd ? "https://drive.trevors.link" : "http://localhost:5173"
+      )
     );
 
     const contentOrigin = yield* Config.String("CONTENT_ORIGIN").pipe(
-      Config.withDefault("http://localhost:5174")
+      Config.withDefault(
+        isProd ? "https://files.trevors.link" : "http://localhost:5174"
+      )
     );
 
     const db = yield* declareDatabase("TdriveDb");
@@ -53,14 +60,18 @@ export const TdriveStack = Alchemy.Stack(
     const sites = yield* declareSitesResources();
     const feedback = yield* declareFeedbackResources();
 
-    const web = yield* Cloudflare.Website.SvelteKit("TdriveWeb", {
+    const webBase = {
+      assets: "../web/.svelte-kit/cloudflare",
+      bundle: false,
       compatibility: {
         date: "2026-07-27",
         flags: ["nodejs_compat", "global_fetch_strictly_public"],
       },
       crons: ["*/5 * * * *"],
       env: {
+        AI: Cloudflare.Workers.AI(),
         AUTH_GUARD: authGuard,
+        BROWSER: Cloudflare.Workers.Browser(),
         BUCKET: bucket,
         CONTENT_ORIGIN: contentOrigin,
         DASHBOARD_ORIGIN: dashboardOrigin,
@@ -73,14 +84,43 @@ export const TdriveStack = Alchemy.Stack(
         SEMANTIC_SEARCH: dev ? "auto" : "required",
         VECTORIZE: vectorize,
       },
-      rootDir: "../web",
-    }).pipe(retain(stage === "prod"));
+      main: "../web/.svelte-kit/cloudflare/_worker.js",
+      observability: {
+        enabled: true,
+        logs: { enabled: true, headSamplingRate: 1, invocationLogs: true },
+        traces: { enabled: true, headSamplingRate: 0.01 },
+      },
+    };
 
-    const landing = yield* Cloudflare.Website.StaticSite("TdriveSite", {
-      command: "true",
-      cwd: "../site",
-      outdir: "public",
-    }).pipe(retain(stage === "prod"));
+    const web = yield* Cloudflare.Worker(
+      "TdriveWeb",
+      isProd
+        ? {
+            ...webBase,
+            domain: {
+              aliases: ["files.trevors.link"],
+              name: "drive.trevors.link",
+            },
+            name: "adrive-production",
+            placement: { mode: "smart" as const },
+          }
+        : webBase
+    ).pipe(adopt(isProd), retain(isProd));
+
+    const landing = yield* Cloudflare.Worker(
+      "TdriveSite",
+      isProd
+        ? {
+            assets: "../site/public",
+            compatibility: { date: "2026-07-27" },
+            domain: "tdrive.trevors.link",
+            name: "adrive-site",
+          }
+        : {
+            assets: "../site/public",
+            compatibility: { date: "2026-07-27" },
+          }
+    ).pipe(adopt(isProd), retain(isProd));
 
     const verified = verifyRequiredBindings({
       authGuardKvId: authGuard.namespaceId,

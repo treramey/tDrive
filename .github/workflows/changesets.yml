@@ -18,6 +18,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
+      app_tag: ${{ steps.detect_tags.outputs.app_tag }}
       cli_tag: ${{ steps.detect_tags.outputs.cli_tag }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -88,13 +89,23 @@ jobs:
             | awk '$2 !~ /\^\{\}$/ { sub("^refs/tags/", "", $2); print $2 }' \
             | sort -u > "$RUNNER_TEMP/tags-after.txt"
           NEW_TAGS="$(comm -13 "$RUNNER_TEMP/tags-before.txt" "$RUNNER_TEMP/tags-after.txt")"
+          APP_TAG="$(printf '%s\n' "$NEW_TAGS" | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ { tag = $0 } END { print tag }')"
           CLI_TAG="$(printf '%s\n' "$NEW_TAGS" | awk '/^cli-v[0-9]+\.[0-9]+\.[0-9]+$/ { tag = $0 } END { print tag }')"
+          echo "app_tag=$APP_TAG" >> "$GITHUB_OUTPUT"
           echo "cli_tag=$CLI_TAG" >> "$GITHUB_OUTPUT"
-          echo "Detected new CLI tag: cli_tag='${CLI_TAG}'"
+          echo "Detected new tags: app_tag='${APP_TAG}' cli_tag='${CLI_TAG}'"
 
       - name: Remove release credentials
         if: always()
         run: rm -rf "$RUNNER_TEMP/changesets-home" "$RUNNER_TEMP/tags-before.txt" "$RUNNER_TEMP/tags-after.txt"
+
+  deploy-app:
+    needs: release
+    if: ${{ !cancelled() && needs.release.outputs.app_tag != '' }}
+    uses: ./.github/workflows/app-release.yml
+    with:
+      tag: ${{ needs.release.outputs.app_tag }}
+    secrets: inherit
 
   release-cli:
     needs: release

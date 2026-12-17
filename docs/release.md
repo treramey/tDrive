@@ -32,8 +32,9 @@ Semantic search notes for the first deploy:
 ## Configure release automation
 
 1. Enable GitHub Actions for the repository.
-2. In **Settings → Actions → General → Workflow permissions**, enable **Allow GitHub Actions to create and approve pull requests**. No GitHub PAT is required: **Changesets** uses the built-in `GITHUB_TOKEN` to cut `v*` tags, open reviewed CLI release PRs, and invoke **CLI release** directly via `workflow_call` when a new `cli-v*` tag is pushed.
-3. Production Cloudflare deployments follow the Rat Stack model: authenticate an Alchemy profile locally (`pnpm alchemy profile edit`), review `pnpm infra:plan -- --stage prod`, and apply with `pnpm infra:deploy -- --stage prod`. No Cloudflare deploy secrets are required in GitHub Actions.
+2. In **Settings → Actions → General → Workflow permissions**, enable **Allow GitHub Actions to create and approve pull requests**. No GitHub PAT is required: **Changesets** uses the built-in `GITHUB_TOKEN` to cut `v*` tags, open reviewed CLI release PRs, and invoke **App release** and **CLI release** directly via `workflow_call`.
+3. Create the GitHub environment `production` with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` so **App release** can run `pnpm infra:plan --stage prod --no-input` and `pnpm infra:deploy --stage prod --yes --no-input` against the shared `alchemy-state-store-tdrive` remote state store. Give the token Account permissions (`Account Settings: Read`, `Workers Scripts: Edit`, `Workers KV Storage: Read`, `D1: Edit`, `Workers R2 Storage: Edit`, `Vectorize: Edit`, `Secrets Store: Read`) and Zone `trevors.link` permissions (`Zone: Read`, `Workers Routes: Edit`, `DNS: Edit`, `SSL and Certificates: Edit`).
+4. For local operator deploys, authenticate an Alchemy profile once (`pnpm alchemy profile edit`), then run `pnpm infra:plan --stage prod` and `pnpm infra:deploy --stage prod`.
 
 The Changesets workflow serializes main pushes under `changesets-main`. Before release preparation, it sets the bot author and writes `.netrc` with `GITHUB_TOKEN` inside a temporary home directory. The pinned Changesets action uses the same token and home. The workflow removes that directory even on failure. Checkout never persists credentials.
 
@@ -41,7 +42,7 @@ The Changesets workflow serializes main pushes under `changesets-main`. Before r
 
 1. Merge app work into `main`. App authors do not add a Changeset.
 2. Let **Changesets** generate a patch release. It updates the root, web, and site versions and both app changelogs, then pushes a normal main commit and an immutable `vMAJOR.MINOR.PATCH` tag. There is no app release PR.
-3. Pull `main`, review `pnpm infra:plan -- --stage prod`, and deploy with `pnpm infra:deploy -- --stage prod` (or `pnpm release` for Wrangler-based recovery).
+3. Let **App release** (invoked via `workflow_call`) verify the tag, run the Rat Stack gate, plan and deploy the Alchemy stack (`prod`), and verify live HTTP read-back — or deploy locally with `pnpm infra:plan --stage prod` and `pnpm infra:deploy --stage prod`.
 4. Run `verify-deployment` against `drive.trevors.link` and `files.trevors.link`. Call the release complete only after its report passes.
 
 Web and site source, shared source, and app deployment inputs trigger this lane. Notes contain the subjects and short SHAs of the relevant first-parent commits. The generated commit starts a second Changesets run that recognizes release bookkeeping and creates no additional app version. Its tag starts the deployment workflow. App preparation changes only web and site workspace versions in `bun.lock`. It preserves every dependency resolution, CLI version, and pending CLI note. Automation creates no app GitHub Release.

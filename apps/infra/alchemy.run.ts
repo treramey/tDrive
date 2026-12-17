@@ -62,7 +62,6 @@ export const TdriveStack = Alchemy.Stack(
 
     const webBase = {
       assets: "../web/.svelte-kit/cloudflare",
-      bundle: false,
       compatibility: {
         date: "2026-07-27",
         flags: ["nodejs_compat", "global_fetch_strictly_public"],

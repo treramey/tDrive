@@ -17,7 +17,7 @@
     "fix": "ultracite fix && oxfmt .",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "infra:deploy": "pnpm --filter @tdrive/infra deploy",
+    "infra:deploy": "pnpm --filter @tdrive/infra run deploy",
     "infra:destroy": "pnpm --filter @tdrive/infra destroy",
     "infra:dev": "pnpm --filter @tdrive/infra dev",
     "infra:logs": "pnpm --filter @tdrive/infra logs",

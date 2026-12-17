@@ -3,22 +3,33 @@ name: CLI release
 on:
   push:
     tags: ["cli-v*"]
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Canonical cli-vMAJOR.MINOR.PATCH tag to publish"
+        required: true
+        type: string
 
 permissions:
   contents: write
 
-concurrency:
-  group: cli-release-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   release:
     runs-on: ubuntu-latest
+    concurrency:
+      group: cli-release-${{ inputs.tag || github.ref_name }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # contents: write is only for the release step; package scripts
           # must not see a persisted token.
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -34,13 +45,14 @@ jobs:
 
       - name: Verify approved CLI release
         env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           GITHUB_TOKEN: ${{ github.token }}
           GIT_CONFIG_COUNT: 2
           GIT_CONFIG_KEY_0: credential.helper
           GIT_CONFIG_VALUE_0: ""
           GIT_CONFIG_KEY_1: credential.helper
           GIT_CONFIG_VALUE_1: '!f() { if [ "$1" = get ]; then printf "%s\n" "username=x-access-token" "password=$GITHUB_TOKEN"; fi; }; f'
-        run: pnpm run release:verify-cli-tag
+        run: pnpm run release:verify-cli-tag "$RELEASE_TAG"
 
       - name: Full gate
         run: |
@@ -49,8 +61,10 @@ jobs:
 
       - name: Derive version from tag
         id: version
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
+          TAG="${RELEASE_TAG}"
           VERSION="${TAG#cli-v}"
           if ! printf '%s' "$VERSION" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
             echo "Tag $TAG does not contain a valid semver" >&2
@@ -109,6 +123,7 @@ jobs:
       - name: Create release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
+          tag_name: ${{ steps.version.outputs.tag }}
           name: tdrive CLI ${{ steps.version.outputs.version }}
           files: |
             packages/cli/dist/tdrive.mjs

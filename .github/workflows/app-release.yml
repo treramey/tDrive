@@ -3,21 +3,32 @@ name: App release
 on:
   push:
     tags: ["v*"]
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Canonical vMAJOR.MINOR.PATCH tag to deploy"
+        required: true
+        type: string
 
 permissions:
   contents: read
-
-concurrency:
-  group: tdrive-production
-  cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: production
+    concurrency:
+      group: tdrive-production
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -33,13 +44,14 @@ jobs:
 
       - name: Verify current application release
         env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           GITHUB_TOKEN: ${{ github.token }}
           GIT_CONFIG_COUNT: 2
           GIT_CONFIG_KEY_0: credential.helper
           GIT_CONFIG_VALUE_0: ""
           GIT_CONFIG_KEY_1: credential.helper
           GIT_CONFIG_VALUE_1: '!f() { if [ "$1" = get ]; then printf "%s\n" "username=x-access-token" "password=$GITHUB_TOKEN"; fi; }; f'
-        run: pnpm run release:verify-tag
+        run: pnpm run release:verify-tag "$RELEASE_TAG"
 
       - name: Deploy production
         env:

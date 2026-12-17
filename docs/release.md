@@ -32,11 +32,11 @@ Semantic search notes for the first deploy:
 ## Configure release automation
 
 1. Enable GitHub Actions for the repository.
-2. Add the repository secret `RELEASE_TOKEN`. Use a repository-scoped PAT or GitHub App token with Contents and Pull requests write permissions. Allow that identity to push normal fast-forward commits to `main`, the `changeset-release/main` branch, and `v*` and `cli-v*` tags. The default `GITHUB_TOKEN` cannot trigger downstream tag workflows.
+2. In **Settings → Actions → General → Workflow permissions**, enable **Allow GitHub Actions to create and approve pull requests**. No GitHub PAT is required: **Changesets** uses the built-in `GITHUB_TOKEN` and invokes **App release** and **CLI release** directly via `workflow_call` whenever a new `v*` or `cli-v*` tag is pushed.
 3. Create the GitHub environment `production`. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as environment secrets. Give the Cloudflare token access to the existing Workers and their production resources, including D1 migrations.
 4. Add environment approval rules if your deployment policy requires them.
 
-The Changesets workflow serializes main pushes under `changesets-main`. Before release preparation, it checks `RELEASE_TOKEN`, sets the bot author, and writes `.netrc` inside a temporary home directory. The pinned Changesets action uses the same token and home. The workflow removes that directory even on failure. Checkout never persists credentials. Cloudflare credentials exist only in the production deploy step.
+The Changesets workflow serializes main pushes under `changesets-main`. Before release preparation, it sets the bot author and writes `.netrc` with `GITHUB_TOKEN` inside a temporary home directory. The pinned Changesets action uses the same token and home. The workflow removes that directory even on failure. Checkout never persists credentials. Cloudflare credentials exist only in the production deploy step.
 
 ## Release the app
 

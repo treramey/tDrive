@@ -17,6 +17,9 @@ jobs:
   release:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      app_tag: ${{ steps.detect_tags.outputs.app_tag }}
+      cli_tag: ${{ steps.detect_tags.outputs.cli_tag }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -33,19 +36,18 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Check release credentials
+      - name: Configure release credentials and snapshot tags
         env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          if [ -z "$GITHUB_TOKEN" ]; then
-            echo "Set RELEASE_TOKEN with Contents and Pull requests write permissions. GITHUB_TOKEN cannot trigger downstream tag workflows." >&2
-            exit 1
-          fi
           mkdir -m 700 -p "$RUNNER_TEMP/changesets-home"
           umask 077
           printf 'machine github.com\nlogin x-access-token\npassword %s\n' "$GITHUB_TOKEN" > "$RUNNER_TEMP/changesets-home/.netrc"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          HOME="$RUNNER_TEMP/changesets-home" git ls-remote --tags origin 'refs/tags/v*' 'refs/tags/cli-v*' \
+            | awk '$2 !~ /\^\{\}$/ { sub("^refs/tags/", "", $2); print $2 }' \
+            | sort -u > "$RUNNER_TEMP/tags-before.txt"
           # Preserve pnpm/corepack caches when later steps override HOME for .netrc isolation.
           {
             echo "XDG_CACHE_HOME=${XDG_CACHE_HOME:-$HOME/.cache}"
@@ -69,11 +71,46 @@ jobs:
           commit: "chore: release versions"
           createGithubReleases: false
         env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
           APP_RELEASE_FROM: ${{ github.event.before }}
           # The pinned action writes .netrc here for its git pushes and child commands.
           HOME: ${{ runner.temp }}/changesets-home
 
+      - name: Detect newly created release tags
+        id: detect_tags
+        if: always()
+        env:
+          HOME: ${{ runner.temp }}/changesets-home
+        run: |
+          if [ ! -f "$RUNNER_TEMP/tags-before.txt" ]; then
+            exit 0
+          fi
+          git ls-remote --tags origin 'refs/tags/v*' 'refs/tags/cli-v*' \
+            | awk '$2 !~ /\^\{\}$/ { sub("^refs/tags/", "", $2); print $2 }' \
+            | sort -u > "$RUNNER_TEMP/tags-after.txt"
+          NEW_TAGS="$(comm -13 "$RUNNER_TEMP/tags-before.txt" "$RUNNER_TEMP/tags-after.txt")"
+          APP_TAG="$(printf '%s\n' "$NEW_TAGS" | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ { tag = $0 } END { print tag }')"
+          CLI_TAG="$(printf '%s\n' "$NEW_TAGS" | awk '/^cli-v[0-9]+\.[0-9]+\.[0-9]+$/ { tag = $0 } END { print tag }')"
+          echo "app_tag=$APP_TAG" >> "$GITHUB_OUTPUT"
+          echo "cli_tag=$CLI_TAG" >> "$GITHUB_OUTPUT"
+          echo "Detected new tags: app_tag='${APP_TAG}' cli_tag='${CLI_TAG}'"
+
       - name: Remove release credentials
         if: always()
-        run: rm -rf "$RUNNER_TEMP/changesets-home"
+        run: rm -rf "$RUNNER_TEMP/changesets-home" "$RUNNER_TEMP/tags-before.txt" "$RUNNER_TEMP/tags-after.txt"
+
+  deploy-app:
+    needs: release
+    if: ${{ !cancelled() && needs.release.outputs.app_tag != '' }}
+    uses: ./.github/workflows/app-release.yml
+    with:
+      tag: ${{ needs.release.outputs.app_tag }}
+    secrets: inherit
+
+  release-cli:
+    needs: release
+    if: ${{ !cancelled() && needs.release.outputs.cli_tag != '' }}
+    uses: ./.github/workflows/cli-release.yml
+    with:
+      tag: ${{ needs.release.outputs.cli_tag }}
+    secrets: inherit

@@ -126,32 +126,29 @@ function fixture(t, { pending = false } = {}) {
     type: "module",
     packageManager: actual.packageManager,
     scripts: { changeset: "changeset" },
-    devDependencies: {
-      "@changesets/cli": actual.devDependencies["@changesets/cli"],
-      oxfmt: actual.devDependencies.oxfmt,
-      ultracite: actual.devDependencies.ultracite,
-    },
+    devDependencies: actual.devDependencies,
   });
 
-  write("pnpm-workspace.yaml", 'packages:\n  - "apps/*"\n  - "packages/*"\n');
+  copyFileSync(
+    join(project, "pnpm-workspace.yaml"),
+    join(repo, "pnpm-workspace.yaml")
+  );
+  copyFileSync(join(project, "pnpm-lock.yaml"), join(repo, "pnpm-lock.yaml"));
   for (const path of [...packages, ...internalPackages]) {
+    const source = JSON.parse(
+      readFileSync(join(project, `${path}/package.json`), "utf8")
+    );
     const pkg = {
       name: `@tdrive/${path.split("/").at(-1)}`,
       version: "0.1.0",
       private: true,
     };
 
-    if (path === "apps/web" || path === "packages/cli")
-      pkg.dependencies = {
-        "@tdrive/capability": "workspace:*",
-        "@tdrive/core": "workspace:*",
-      };
-    else if (path === "packages/core")
-      pkg.dependencies = { "@tdrive/capability": "workspace:*" };
-    else if (path === "apps/infra")
-      pkg.dependencies = { "@tdrive/auth": "workspace:*" };
-    else if (internalPackages.includes(path))
-      pkg.dependencies = { "@tdrive/core": "workspace:*" };
+    if (source.dependencies) pkg.dependencies = source.dependencies;
+    if (source.devDependencies) pkg.devDependencies = source.devDependencies;
+    if (source.peerDependencies) pkg.peerDependencies = source.peerDependencies;
+    if (source.optionalDependencies)
+      pkg.optionalDependencies = source.optionalDependencies;
     json(`${path}/package.json`, pkg);
   }
 
@@ -164,15 +161,6 @@ function fixture(t, { pending = false } = {}) {
   );
 
   if (pending) write(".changeset/existing.md", note());
-  ok(
-    execute(repo, "pnpm", [
-      "install",
-      "--lockfile-only",
-      "--offline",
-      "--ignore-scripts",
-      ...pnpmStoreArgs,
-    ])
-  );
   symlinkSync(join(project, "node_modules"), join(repo, "node_modules"), "dir");
 
   const commit = (message) => {
